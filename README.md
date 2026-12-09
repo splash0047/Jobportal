@@ -39,7 +39,7 @@ The API owns authorization. The frontend is never trusted to supply a candidate 
 
 ## Local development
 
-**Prerequisites:** Node.js 20, npm, Python 3.12, a running MongoDB instance and a Cloudinary account. ClamAV is optional for local experiments, but mandatory for production uploads. Use your own credentials; do not reuse values exposed in old Git commits.
+**Prerequisites:** Node.js 20.19+ (22 LTS recommended), npm, Python 3.12, a running MongoDB instance and a Cloudinary account. ClamAV is optional for local experiments, but mandatory for production uploads. Use your own credentials; do not reuse values exposed in old Git commits.
 
 1. Create `backend/.env` from [`backend/.env.example`](backend/.env.example). Set `MONGO_URI`, a random `JWT_SECRET` of at least 32 characters, `CLIENT_ORIGIN=http://localhost:5173`, and Cloudinary credentials. For parsing, set `AI_SERVICE_URL=http://localhost:8000` and a distinct random `AI_SERVICE_TOKEN`.
 2. Create `ai-service/.env` from [`ai-service/.env.example`](ai-service/.env.example), with the **same** `AI_SERVICE_TOKEN`. FastAPI does not automatically read this file: export it in the shell before starting Uvicorn.
@@ -145,3 +145,12 @@ Run these commands from the repository root. CI executes these checks on pushes 
 ## Maintainer and license
 
 Maintained by [Pinak Chimurkar](https://github.com/splash0047). A repository-level license has not yet been selected; do not assume permission to reuse the source outside GitHub's default terms.
+
+### Dependency maintenance
+
+The API uses Mongoose 9 and requires Node.js 20.19 or newer. Both Node package
+manifests override the transitive `ws` dependency to `^8.23.1` because the
+Socket.IO client pins an older affected release. Keep this override until the
+upstream client uses a patched version, and rerun backend/socket tests when
+updating it. Commit both lockfiles after dependency changes and keep the audit
+checks enabled.
