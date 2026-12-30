@@ -1,14 +1,16 @@
-# JobPortal
+# WorkFlow
 
 A candidate and recruiter application built with React, Express, MongoDB and Socket.IO. Candidates can browse jobs, save listings, upload a PDF resume, apply, and track applications. Recruiters can post jobs, review applicants, update statuses, and chat with candidates who applied.
 
-This is an implementation and learning project. The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
+[Engineering review and remaining risks](docs/ENGINEERING_REVIEW.md) · [Candidate and recruiter guide](docs/USER_GUIDE.md)
+
+ The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
 
 ## At a glance
 
 | Area | Stack | Responsibility |
 | --- | --- | --- |
-| Web | React 19, Vite, Redux Toolkit, React Router, Tailwind CSS | Candidate and recruiter screens; route-level code splitting |
+| Web | React 19, Vite, Redux Toolkit, React Router, RTK Query, Lucide, CSS | Candidate and recruiter screens; route-level code splitting |
 | API | Node 20, Express 4, Mongoose, Socket.IO | JWT authentication, ownership checks, jobs, applications, chat and PDF upload |
 | Data | MongoDB | Users, jobs, applications and messages |
 | Resume storage | Cloudinary authenticated assets | PDFs accessible through short-lived signed download links |
@@ -30,7 +32,7 @@ The API owns authorization. The frontend is never trusted to supply a candidate 
 | Path | Contents |
 | --- | --- |
 | `backend/` | Express routes, controllers, Mongoose models, socket gateway and Node tests |
-| `frontend/job-portal/` | React application, Redux slices and Vite build |
+| `frontend/job-portal/` | React application, RTK Query endpoints and Vite build |
 | `ai-service/` | FastAPI PDF parser and Python tests |
 | `docs/API_REFERENCE.md` | Route and access reference |
 | `docs/ARCHITECTURE.md` | Request flows, trust boundaries and limitations |
@@ -66,7 +68,7 @@ The API owns authorization. The frontend is never trusted to supply a candidate 
    npm run dev
    ```
 
-4. Open `http://localhost:5173`. The API is at `http://localhost:5000/api`; `/health` checks the process and `/ready` checks MongoDB connectivity. Set `VITE_API_URL` to a different API base URL **including `/api`** when the frontend and API are on different origins. Build time values are baked into the Vite bundle.
+4. Open `http://localhost:5173`. The API is at `http://localhost:5000/api`; `/health` checks the process and `/ready` checks MongoDB connectivity. Set `VITE_API_URL` to a different API base URL **including `/api`** when the frontend and API are on different origins. Bare hosts are normalized to HTTPS with an /api path. Confirm the endpoint serves this API before setting it. Build time values are baked into the Vite bundle.
 
 The parser is optional: if it is unavailable, a valid uploaded PDF is stored and the response says `parsingAvailable: false`. Without Cloudinary credentials, uploads cannot succeed. Set `CLAMSCAN_COMMAND=clamscan` in the backend environment to scan local uploads too; install ClamAV and update its signature database first.
 
@@ -76,7 +78,7 @@ The parser is optional: if it is unavailable, a valid uploaded PDF is stored and
 2. A recruiter registers, saves a company profile, posts a job and reviews its applications. The recruiter can access a candidate resume only through an application they own. The API creates a signed download link valid for five minutes.
 3. Candidates and recruiters linked by an application can exchange messages. The server derives the sender from the verified socket session and stores messages in MongoDB.
 
-The UI filters the currently loaded jobs by title, company, skill, location and job type. The public API supports `q` for title, `location` and `skill`; results are currently returned as an unpaginated array.
+The homepage searches open jobs by title, company, skill, location, type, posting age and salary disclosure. The API returns cursor pages ordered by date and ID. A recruiter can close intake and still review applications. The count beside each listing comes from the application collection.
 
 ## Configuration
 
@@ -101,7 +103,7 @@ Do not commit `.env` files. The root ignore file excludes them, including new ne
 | Register and sign in | `POST /api/auth/register`, `/api/auth/login` | Public, rate limited |
 | Read/update own profile | `GET/PATCH /api/auth/me` | Signed-in user |
 | Browse jobs and view details | `GET /api/jobs`, `/api/jobs/:id` | Public |
-| Post or delete a job | `POST /api/jobs`, `DELETE /api/jobs/:id` | Recruiter; delete requires ownership |
+| Post, close or reopen | `POST /api/jobs`, `PATCH /api/jobs/:id` | Recruiter, owner for changes |
 | Save or remove a job | `GET /api/jobs/saved`, `PUT/DELETE /api/jobs/:id/save` | Candidate |
 | Apply and view own applications | `POST /api/applications`, `GET /api/applications/my` | Candidate |
 | Review applicants or change status | `GET /api/applications/job/:jobId`, `PUT /api/applications/:id/status` | Owning recruiter |
@@ -109,7 +111,9 @@ Do not commit `.env` files. The root ignore file excludes them, including new ne
 | View applicant resume | `GET /api/resume/applications/:id` | Recruiter who owns the application |
 | Chat history and read receipts | `GET /api/chat/:userId`, `PUT /api/chat/read/:userId` | Application participants |
 
-Authenticated HTTP calls use `Authorization: Bearer <JWT>`. Resume GET endpoints return `{url, expiresAt}` after authorization; do not persist or share those links. See the [full API reference](docs/API_REFERENCE.md) for fields and status codes.
+The web client uses an eight-hour HttpOnly cookie by default. Serve the app and API over HTTPS on the same site, such as app.example.com and api.example.com. Set CLIENT_ORIGIN to the exact frontend origin without a trailing slash. For local development use localhost for both hosts. Existing users sign in again after this upgrade. The local marker contains an account ID only.
+
+For unrelated frontend and API sites, such as default Netlify and Render domains, either configure same-site domains or build the frontend with `VITE_AUTH_MODE=bearer`. This fallback keeps a JavaScript-readable token in sessionStorage for the tab. API clients can use `Authorization: Bearer <JWT>`. Resume GET endpoints return `{url, expiresAt}` after authorization; do not persist or share those links. See the [full API reference](docs/API_REFERENCE.md) for fields and status codes.
 
 ## Verification
 
@@ -118,9 +122,13 @@ Authenticated HTTP calls use `Authorization: Bearer <JWT>`. Resume GET endpoints
 (cd frontend/job-portal && npm ci && npm audit --audit-level=high && npm run lint && npm run build)
 pip install -r ai-service/requirements.txt pytest
 PYTHONPATH=ai-service python -m pytest -q ai-service/tests
+# Use a disposable MongoDB instance. The browser test requires the frontend build above.
+export TEST_MONGO_URI=mongodb://127.0.0.1:27017
+export CHROME_BIN=/usr/bin/google-chrome
+(cd backend && npm test && npm run test:browser)
 ```
 
-Run these commands from the repository root. CI executes these checks on pushes and pull requests. API tests stub the database and Cloudinary rather than testing live accounts. The private download, malware scan failure and ownership boundaries have focused tests, but a live service smoke test is still necessary before launch.
+Run these commands from the repository root. CI executes these checks on pushes and pull requests. Without TEST_MONGO_URI, the real persistence test is skipped. With it, tests use isolated, randomly named databases. The browser test needs free ports 5000 and 5173. It uses test listings, mocks Cloudinary and runs without the optional parser and scanner. The private download, malware scan failure and ownership boundaries have focused tests, but a live service smoke test is still necessary before launch.
 
 ## Production checklist
 
@@ -128,8 +136,8 @@ Run these commands from the repository root. CI executes these checks on pushes 
 - **Provision a scanner.** Install `clamscan`, keep signatures current with `freshclam` and set `CLAMSCAN_COMMAND` on the API host. Production uploads reject files if scanning is unavailable or detects malware. The included `render.yaml` is only a deployment starting point: a bare Node host without ClamAV will not accept uploads.
 - **Migrate old resumes.** Previous uploads used public Cloudinary URLs. Existing users must reupload to gain authenticated storage. Remove or restrict legacy public assets in Cloudinary and decide how to handle legacy applications whose old public links are no longer returned by the API. This requires account access and a data retention decision.
 - **Configure and smoke test live services.** Check MongoDB indexes, Cloudinary PDF delivery restrictions, SMTP if used, parser connectivity, CORS, `/ready`, signup, PDF upload/download, application ownership, chat and status changes on the deployed domains. An existing database may need duplicate `(jobId, candidateId)` rows resolved before its unique index can build.
-- **Harden the session model for public deployment.** JWTs are stored in browser localStorage and last 30 days; an XSS compromise can expose them. Consider shorter sessions and HttpOnly cookie authentication with appropriate CSRF protection. Configure an explicit CSP at the hosting layer for the actual API origin.
-- **Plan capacity and retention.** Listings and recommendations are unpaginated; uploads and applicant data need a retention and deletion policy, monitoring, backups and rate limits appropriate to actual traffic.
+- **Review sessions.** Prefer the default cookie mode. Logout clears the browser cookie. A copied token remains valid until expiration. Deploy the client and API together and test credentialed requests and WebSockets on the actual hostnames.
+- **Plan capacity and retention.** Monitor search latency, message volume and file storage. Define backup, retention, deletion and abuse handling policies before launch.
 
 ## Troubleshooting
 

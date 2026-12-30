@@ -1,41 +1,45 @@
 const mongoose = require('mongoose');
 
-const applicationSchema = mongoose.Schema({
+const applicationSchema = mongoose.Schema(
+  {
     jobId: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true,
-        ref: 'Job'
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+      ref: 'Job',
     },
     candidateId: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true,
-        ref: 'User'
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+      ref: 'User',
     },
     recruiterId: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true,
-        ref: 'User'
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+      ref: 'User',
     },
     resumeURL: {
-        type: String,
-        // Legacy public upload; no longer returned to clients.
+      type: String,
+      // Legacy public upload; no longer returned to clients.
     },
     resumeAsset: {
-        publicId: String,
-        resourceType: String
+      publicId: String,
+      resourceType: String,
     },
     status: {
-        type: String,
-        enum: ['Applied', 'Shortlisted', 'Rejected'],
-        default: 'Applied'
+      type: String,
+      enum: ['Applied', 'Shortlisted', 'Rejected'],
+      default: 'Applied',
     },
+    matchedSkills: { type: [String], default: undefined },
     matchScore: {
-        type: Number,
-        default: 0
-    }
-}, {
-    timestamps: true
-});
+      type: Number,
+      default: 0,
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
 
 applicationSchema.index({ jobId: 1, candidateId: 1 }, { unique: true });
 applicationSchema.index({ candidateId: 1, createdAt: -1 });

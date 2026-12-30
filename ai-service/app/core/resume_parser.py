@@ -15,7 +15,7 @@ def parse_resume(file_path):
     email = re.findall(email_pattern, text)
     
     # Extract Phone (Simple US/International pattern)
-    phone_pattern = r'(\+\d{1,2}\s)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}'
+    phone_pattern = r'(?<!\d)(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\d{5}[\s.-]?\d{5})(?!\d)'
     phone = re.findall(phone_pattern, text)
     
     # Extract Skills (Simple Keyword Matching)
@@ -28,12 +28,11 @@ def parse_resume(file_path):
     
     found_skills = []
     for skill in skills_db:
-        if re.search(r'\b' + re.escape(skill) + r'\b', text, re.IGNORECASE):
+        if re.search(r'(?<!\w)' + re.escape(skill) + r'(?!\w)', text, re.IGNORECASE):
             found_skills.append(skill)
             
     return {
         "email": email[0] if email else None,
         "phone": phone[0] if phone else None,
-        "skills": found_skills,
-        "raw_text": text[:500] + "..." # Preview
+        "skills": found_skills
     }

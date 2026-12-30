@@ -1,134 +1,233 @@
-import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { getJobs, getSavedJobs } from '../../redux/slices/jobSlice';
-import JobSeekerLayout from './Components/JobSeekerLayout';
-import JobFilters from './Components/JobFilters';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search, MapPin, SlidersHorizontal, ArrowRight, ArrowUpDown, ChevronLeft } from 'lucide-react';
+import { portal } from '../../redux/portal';
+import { QueryState, Empty } from '../../components/UI';
 import JobCard from './Components/JobCard';
-import { Search, MapPin } from 'lucide-react';
+import { types } from '../../services/format';
 
-const JobSeekerDashboard = () => {
-  const dispatch = useDispatch();
-  const { jobs, loading } = useSelector((state) => state.jobs);
-  const { user } = useSelector((state) => state.auth);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [locationSearch, setLocationSearch] = useState('');
-  const [selectedTypes, setSelectedTypes] = useState([]);
-
-  useEffect(() => {
-    dispatch(getJobs());
-  }, [dispatch]);
-  useEffect(() => {
-    if (user?.role === 'candidate') dispatch(getSavedJobs());
-  }, [dispatch, user?.role]);
-
-  const filteredJobs = jobs.filter(job => {
-    const term = searchTerm.toLowerCase();
-    const matchesSearch = job.title.toLowerCase().includes(term) ||
-                          job.recruiterId?.companyProfile?.name?.toLowerCase().includes(term) ||
-                          job.skillsRequired?.some(skill => skill.toLowerCase().includes(term));
-    const matchesLocation = job.location.toLowerCase().includes(locationSearch.toLowerCase());
-    return matchesSearch && matchesLocation && (!selectedTypes.length || selectedTypes.includes(job.type));
-  });
-
+export default function Board({ user }) {
+  const [params, set] = useSearchParams();
+  const [show, setShow] = useState(false);
+  const values = Object.fromEntries(params);
+  const filters = Object.fromEntries(
+    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'after']
+      .filter((k) => values[k])
+      .map((k) => [k, values[k]]),
+  );
+  const result = portal.useJobsQuery({ ...filters, limit: 12 });
+  const data = result.currentData;
+  const selected = filters.type?.split(',') || [];
+  const trail = params.getAll('prev').filter((s) => /^\d{13}_[a-f0-9]{24}$/.test(s));
+  function update(changes) {
+    const next = { ...filters, after: null, ...changes };
+    set(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
+  }
+  function changePage(forward) {
+    const next = new URLSearchParams(params);
+    next.delete('prev');
+    if (forward) {
+      if (filters.after) trail.push(filters.after);
+      next.set('after', data.next);
+    } else if (trail.length) next.set('after', trail.pop());
+    else next.delete('after');
+    trail.forEach((cursor) => next.append('prev', cursor));
+    set(next);
+  }
+  const search = (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    update({ q: form.get('q').trim(), location: form.get('location').trim() });
+  };
+  const active = selected.length + Number(!!filters.paid) + Number(!!filters.days);
   return (
-    <JobSeekerLayout>
-      {/* Search Section */}
-      <div className="mb-12">
-        <div className="bg-canvas-card dark:bg-slate-900 rounded-2xl p-8 sm:p-10 border border-slate-200/60 dark:border-slate-800/80 shadow-sm relative overflow-hidden text-left bg-grid-line transition-colors duration-300">
-          <div className="max-w-2xl relative z-10 space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white font-display">Discover Opportunities</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-semibold pb-6">Browse positions shared by recruiters.</p>
-          </div>
-
-          {/* Search Inputs Capsule */}
-          <div className="flex flex-col md:flex-row items-stretch gap-3 p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200/50 dark:border-slate-800/60 rounded-2xl relative z-10 max-w-4xl transition-colors">
-            <div className="flex-1 flex items-center px-3.5 py-3.5 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-800/40 focus-within:border-brand-indigo/60 focus-within:ring-2 focus-within:ring-brand-indigo/10 rounded-xl transition-all shadow-sm">
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 mr-2.5 shrink-0" />
-              <input
-                type="text"
-                placeholder="Job title, company, or keywords"
-                className="w-full outline-none text-slate-950 dark:text-slate-100 text-sm placeholder-slate-400 dark:placeholder-slate-500 bg-transparent"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            
-            <div className="hidden md:block w-px bg-slate-200 dark:bg-slate-800 my-2 self-stretch"></div>
-
-            <div className="flex-1 flex items-center px-3.5 py-3.5 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-800/40 focus-within:border-brand-indigo/60 focus-within:ring-2 focus-within:ring-brand-indigo/10 rounded-xl transition-all shadow-sm">
-              <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500 mr-2.5 shrink-0" />
-              <input
-                type="text"
-                placeholder="City, state, or Remote"
-                className="w-full outline-none text-slate-950 dark:text-slate-100 text-sm placeholder-slate-400 dark:placeholder-slate-500 bg-transparent"
-                value={locationSearch}
-                onChange={(e) => setLocationSearch(e.target.value)}
-              />
-            </div>
-
-          </div>
-        </div>
-      </div>
-
-      {/* Grid Content */}
-      <div className="flex flex-col lg:flex-row gap-10 text-left">
-        {/* Filters Sidebar */}
-        <div className="w-full lg:w-1/4">
-          <div className="sticky top-24">
-            <JobFilters selectedTypes={selectedTypes} onChange={setSelectedTypes} />
-          </div>
-        </div>
-
-        {/* Job List */}
-        <div className="w-full lg:w-3/4 space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-500 dark:text-slate-400">
-              Showing <span className="font-extrabold text-slate-900 dark:text-slate-100">{filteredJobs.length}</span> positions
+    <div className="wrap board">
+      <section className="sky">
+        <h1>
+          Find your <em>next role.</em>
+        </h1>
+        <p>Search by title, company or skill. Keep track of every application.</p>
+        <form
+          role="search"
+          className="search"
+          onSubmit={search}
+          key={JSON.stringify([filters.q, filters.location])}
+        >
+          <label>
+            <Search />
+            <input
+              aria-label="Job title, company or skill"
+              name="q"
+              type="search"
+              placeholder="Title, company or skill"
+              maxLength={200}
+              defaultValue={filters.q}
+            />
+          </label>
+          <label>
+            <MapPin />
+            <input
+              aria-label="Location"
+              name="location"
+              type="search"
+              placeholder="City or remote"
+              maxLength={200}
+              defaultValue={filters.location}
+            />
+          </label>
+          <button className="btn">
+            Search jobs <ArrowRight />
+          </button>
+        </form>
+      </section>
+      <div className="board-grid">
+        <aside className={'filters ' + (show ? 'open' : '')}>
+          <div className="spread">
+            <h2>
+              <SlidersHorizontal />
+              Filters
             </h2>
+            <button className="text" disabled={!Object.keys(filters).length} onClick={() => set({})}>
+              Clear all
+            </button>
           </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="bg-canvas-card dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/60 dark:border-slate-800/80 shadow-sm flex flex-col justify-between text-left h-[180px]">
-                  <div>
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex items-center w-full">
-                        <div className="w-10 h-10 rounded-xl animate-shimmer shrink-0"></div>
-                        <div className="ml-3.5 space-y-2 w-1/2">
-                          <div className="h-4 rounded animate-shimmer w-full"></div>
-                          <div className="h-3 rounded animate-shimmer w-2/3"></div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 mb-4 w-2/3">
-                      <div className="h-5 rounded-md animate-shimmer w-1/3"></div>
-                      <div className="h-5 rounded-md animate-shimmer w-1/3"></div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/40 pt-4">
-                    <div className="h-3 rounded animate-shimmer w-1/4"></div>
-                    <div className="h-8 rounded-lg animate-shimmer w-1/3"></div>
-                  </div>
-                </div>
-              ))}
+          <fieldset>
+            <legend>Job type</legend>
+            {types.map((type) => (
+              <label key={type}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(type)}
+                  onChange={(e) =>
+                    update({
+                      type: (e.target.checked
+                        ? [...selected, type]
+                        : selected.filter((t) => t !== type)
+                      ).join(','),
+                    })
+                  }
+                />
+                {type}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Date posted</legend>
+            {[
+              ['', 'Any time'],
+              ['1', 'Last 24 hours'],
+              ['7', 'Past week'],
+              ['30', 'Past month'],
+            ].map(([days, text]) => (
+              <label key={days}>
+                <input
+                  type="radio"
+                  name="posted"
+                  checked={(filters.days || '') === days}
+                  onChange={() => update({ days })}
+                />
+                {text}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Compensation</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!filters.paid}
+                onChange={(e) => update({ paid: e.target.checked ? '1' : '' })}
+              />
+              Salary listed
+            </label>
+          </fieldset>
+        </aside>
+        <section aria-label="Job listings">
+          <div className="spread results-head">
+            <h2>Open roles {data && <span className="count">{data.total}</span>}</h2>
+            <div className="row">
+              <button
+                className="mobile icon"
+                aria-label="Filters"
+                aria-expanded={show}
+                onClick={() => setShow(!show)}
+              >
+                <SlidersHorizontal />
+                {active || ''}
+              </button>
+              <label className="sort">
+                <ArrowUpDown />
+                <select
+                  aria-label="Sort jobs"
+                  value={filters.sort || 'newest'}
+                  onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              </label>
             </div>
-          ) : filteredJobs.length === 0 ? (
-            <div className="text-center py-20 bg-canvas-card dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-sm transition-colors duration-300">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white font-display">No opportunities found</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">Try adjusting your search filters or terms.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredJobs.map((job) => (
-                <JobCard key={job._id} job={job} />
-              ))}
+          </div>
+          {['q', 'location', 'skill'].some((k) => filters[k]) && (
+            <div className="row chips">
+              {['q', 'location', 'skill']
+                .filter((k) => filters[k])
+                .map((k) => (
+                  <button
+                    className="tag"
+                    key={k}
+                    aria-label={'Remove ' + filters[k]}
+                    onClick={() => update({ [k]: '' })}
+                  >
+                    {filters[k]} ×
+                  </button>
+                ))}
             </div>
           )}
-        </div>
+          <QueryState query={result}>
+            {data?.items.length ? (
+              <div className="stack">
+                {data.items.map((job) => (
+                  <JobCard key={job._id} job={job} user={user} />
+                ))}
+              </div>
+            ) : Object.keys(filters).length ? (
+              <Empty
+                title="No matching roles"
+                detail="Try a broader location or remove a filter."
+                to="/find-jobs"
+                label="Show all jobs"
+              />
+            ) : (
+              <Empty
+                title="No openings yet"
+                detail="New listings will appear here as employers publish them."
+                to={
+                  user?.role === 'candidate' ? '/profile' : user ? '/post-job' : '/signup?role=recruiter'
+                }
+                label={user?.role === 'candidate' ? 'Prepare your profile' : 'Post a job'}
+              />
+            )}
+            {(filters.after || data?.next) && (
+              <div className="spread pager">
+                <button
+                  disabled={!filters.after}
+                  className="btn secondary"
+                  onClick={() => changePage(false)}
+                >
+                  <ChevronLeft />
+                  Previous
+                </button>
+                <Link to="/find-jobs">Back to first page</Link>
+                <button disabled={!data?.next} className="btn" onClick={() => changePage(true)}>
+                  Next
+                  <ArrowRight />
+                </button>
+              </div>
+            )}
+          </QueryState>
+        </section>
       </div>
-    </JobSeekerLayout>
+    </div>
   );
-};
-
-export default JobSeekerDashboard;
+}

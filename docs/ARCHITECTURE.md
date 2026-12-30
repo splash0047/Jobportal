@@ -12,11 +12,11 @@ The React/Vite app uses Redux Toolkit and Axios to call the Express API. Express
 
 ## Request flows
 
-1. **Login:** Express checks a bcrypt password and returns a signed JWT. On page refresh, the frontend calls `/api/auth/me` before evaluating protected routes.
+1. **Login:** Express checks a bcrypt password and sets an HttpOnly cookie by default or issues a bearer token to API clients. On page refresh, the frontend calls `/api/auth/me` before evaluating protected routes.
 2. **Apply:** Express verifies the candidate and job, calculates simple skill overlap, and saves an application. A unique MongoDB index on `(jobId, candidateId)` protects against concurrent duplicates.
 3. **Resume:** Express verifies the PDF signature, scans it, saves it as an authenticated Cloudinary asset, then calls FastAPI with a 12-second timeout. If extraction succeeds, profile skills are merged. If extraction is unavailable, the saved asset is retained with `parsingAvailable: false`. An application copies the asset identifier at submission; the API signs a download only after checking ownership.
 4. **Chat:** The socket gateway verifies identity and application membership before persisting or emitting a message. HTTP chat history applies the same application membership rule.
 
 ## Limits
 
-Recommendations load all jobs and calculate skill overlap in Node. Job listing responses are arrays and currently have no server-side pagination. Local development can omit scanning; production requires ClamAV and current signatures. Old public Cloudinary assets require account-level migration or removal, and old users must reupload. Credentials were present in an earlier commit and must be rotated if genuine; removing current tracking does not remove history. JWTs remain in localStorage. Tests use stubbed persistence and do not measure throughput or production latency.
+Public search uses cursor pagination with a compound index on closedAt, createdAt and _id. Recommendations score up to 250 recent open roles. The MongoDB integration and browser tests exercise persistence. Live PDF delivery, scanner provisioning, credential rotation and load testing remain deployment tasks. See [engineering review](ENGINEERING_REVIEW.md).

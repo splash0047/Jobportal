@@ -30,3 +30,13 @@ def test_parser_uses_temporary_file_and_removes_it(monkeypatch, tmp_path):
     result = asyncio.run(main.parse_resume_endpoint(upload(name="../../user.pdf"), x_service_token="test-internal-token"))
     assert result["parsed_data"]["skills"] == ["Python"]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_skill_boundaries_and_phone(monkeypatch):
+    from app.core import resume_parser
+    monkeypatch.setattr(resume_parser, "extract_text_from_pdf",
+                        lambda _: "C++, JavaScript, GitHub, +91 98765 43210")
+    result = resume_parser.parse_resume("test.pdf")
+    assert set(result["skills"]) == {"C++", "JavaScript"}
+    assert result["phone"] == "+91 98765 43210"
+    assert "raw_text" not in result

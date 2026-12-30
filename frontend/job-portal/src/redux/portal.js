@@ -1,0 +1,82 @@
+import { createApi } from '@reduxjs/toolkit/query/react';
+import API from '../services/api';
+
+export const portal = createApi({
+  reducerPath: 'portal',
+  baseQuery: async (request, { signal }) => {
+    try {
+      const options = typeof request === 'string' ? { url: request } : request;
+      const { data } = await API.request({ ...options, signal });
+      if (
+        options.url === '/jobs' &&
+        options.params &&
+        (!Array.isArray(data.items) || !Number.isInteger(data.total))
+      ) {
+        return { error: { message: 'The job board needs an updated server. Please retry later.' } };
+      }
+      return { data };
+    } catch (error) {
+      const { status, data } = error.response || {};
+      const message =
+        data?.errors?.find((e) => e.message !== 'Invalid value')?.message ||
+        (status === 429 ? 'Too many attempts. Try again later.' : data?.message) ||
+        'Could not reach the server. Check your connection and retry.';
+      return { error: { status, message } };
+    }
+  },
+  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring'],
+  refetchOnMountOrArgChange: true,
+  refetchOnReconnect: true,
+  refetchOnFocus: true,
+  endpoints: (build) => ({
+    me: build.query({ query: () => '/auth/me', providesTags: ['Account'] }),
+    signIn: build.mutation({
+      query: ({ signup, data }) => ({
+        url: signup ? '/auth/register' : '/auth/login',
+        method: 'post',
+        data,
+      }),
+    }),
+    profile: build.mutation({
+      query: (data) => ({ url: '/auth/me', method: 'patch', data }),
+      invalidatesTags: ['Account', 'Jobs'],
+    }),
+    resume: build.mutation({
+      query: (data) => ({ url: '/resume/upload', method: 'post', data, timeout: 90000 }),
+      invalidatesTags: ['Account'],
+    }),
+    jobs: build.query({
+      query: (params) => ({ url: '/jobs', params, publicRead: true }),
+      providesTags: ['Jobs'],
+    }),
+    job: build.query({
+      query: (id) => ({ url: '/jobs/' + id, publicRead: true }),
+      providesTags: ['Jobs'],
+    }),
+    saved: build.query({ query: () => '/jobs/saved', providesTags: ['Saved'] }),
+    bookmark: build.mutation({
+      query: ({ id, saved }) => ({ url: '/jobs/' + id + '/save', method: saved ? 'delete' : 'put' }),
+      invalidatesTags: ['Saved'],
+    }),
+    applications: build.query({ query: () => '/applications/my', providesTags: ['Applications'] }),
+    apply: build.mutation({
+      query: (jobId) => ({ url: '/applications', method: 'post', data: { jobId } }),
+      invalidatesTags: ['Applications', 'Jobs'],
+    }),
+    postings: build.query({ query: () => '/jobs/myjobs', providesTags: ['Hiring'] }),
+    stats: build.query({ query: () => '/jobs/stats', providesTags: ['Hiring'] }),
+    publish: build.mutation({
+      query: (data) => ({ url: '/jobs', method: 'post', data }),
+      invalidatesTags: ['Hiring', 'Jobs'],
+    }),
+    changeJob: build.mutation({
+      query: ({ id, status }) => ({ url: '/jobs/' + id, method: 'patch', data: { status } }),
+      invalidatesTags: ['Hiring', 'Jobs'],
+    }),
+    applicants: build.query({ query: (id) => '/applications/job/' + id, providesTags: ['Hiring'] }),
+    review: build.mutation({
+      query: ({ id, ...data }) => ({ url: '/applications/' + id + '/status', method: 'put', data }),
+      invalidatesTags: ['Hiring'],
+    }),
+  }),
+});

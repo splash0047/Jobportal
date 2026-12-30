@@ -1,16 +1,17 @@
-# User guide
+# WorkFlow walkthrough
 
 ## Candidate
 
-1. Register with the **candidate** role and sign in.
-2. Open **Profile** and upload a PDF resume (up to 5 MB). New uploads are saved as authenticated Cloudinary assets; **View Uploaded Resume** requests a short-lived link. If the parser is available, it adds recognized skills to your profile. Resume parsing uses a fixed skill dictionary and may miss skills. If you uploaded a resume before the private-storage update, reupload it to apply.
-3. Browse **Find Jobs**. The search boxes filter the loaded job list by title/company/skill and location; the job type filter narrows it further. Save jobs using the bookmark button, then open **Saved Jobs** to see them. Open a job to apply; one application per candidate and job is allowed.
-4. Open **My Applications** to see `Applied`, `Shortlisted`, or `Rejected` and chat with the recruiter for an application.
+1. Search by title, company or skill and location. Filter by job type, date and whether salary is listed. Share the resulting URL or use the bookmark to save an individual job after signing in.
+2. Choose **Sign up** and **Find a job**. Open the initial in the header to manage your profile. Upload a PDF of up to 5 MB and review any extracted skills. Correct the comma-separated list and save it. You can enter skills even if the parser is down.
+3. Open the job, check the current PDF and submit. The employer receives your contact information, current profile and a reference to that PDF. Future résumé uploads leave submitted PDFs unchanged.
+4. **Applications** shows the latest decision. **Message recruiter** opens a shared conversation with that person across jobs. A closed listing stays accessible from history and saved jobs.
 
 ## Recruiter
 
-1. Register with the **recruiter** role and sign in.
-2. Save the company name and other details in **Company Profile**, post jobs from the recruiter dashboard, and open **Applications** to see applicants for each of your jobs.
-3. Open a candidate resume from their application, shortlist or reject applicants, and use **Chat** to message candidates who applied to your jobs. Only applications for your jobs grant resume access.
+1. Choose **For employers**. Add the company name, location, website and description under **Company**. Until then your personal name appears on listings.
+2. **Post a job** lets you preview and revise the listing before publishing. Include the currency and pay period in the compensation field.
+3. Open **Overview** for applications waiting for review. Under **Applicants**, choose the role and status. Compare the submitted PDF, the recorded skill matches and the candidate's current profile. Message the applicant, shortlist, reject or reset a decision.
+4. **Listings** shows total and pending applications per job. Closing removes a role from search and stops new applications. Review and chat remain available. Reopen the listing to resume intake.
 
-The backend rejects invalid or expired sessions. Production resume uploads require a configured ClamAV scanner; contact the operator if an upload reports scanning unavailable. Existing public Cloudinary resumes require migration or deletion by the operator.
+If an older PDF has no private download, upload a new one. An operator must separately restrict or remove old public assets.
