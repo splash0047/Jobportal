@@ -68,7 +68,7 @@ The API owns authorization. The frontend is never trusted to supply a candidate 
    npm run dev
    ```
 
-4. Open `http://localhost:5173`. The API is at `http://localhost:5000/api`; `/health` checks the process and `/ready` checks MongoDB connectivity. Set `VITE_API_URL` to a different API base URL **including `/api`** when the frontend and API are on different origins. Build time values are baked into the Vite bundle.
+4. Open `http://localhost:5173`. The API is at `http://localhost:5000/api`; `/health` checks the process and `/ready` checks MongoDB connectivity. Set `VITE_API_URL` to a different API base URL **including `/api`** when the frontend and API are on different origins. Bare hosts are normalized to HTTPS with an /api path. Confirm the endpoint serves this API before setting it. Build time values are baked into the Vite bundle.
 
 The parser is optional: if it is unavailable, a valid uploaded PDF is stored and the response says `parsingAvailable: false`. Without Cloudinary credentials, uploads cannot succeed. Set `CLAMSCAN_COMMAND=clamscan` in the backend environment to scan local uploads too; install ClamAV and update its signature database first.
 

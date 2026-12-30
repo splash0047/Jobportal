@@ -6,7 +6,15 @@ export const portal = createApi({
   baseQuery: async (request, { signal }) => {
     try {
       const options = typeof request === 'string' ? { url: request } : request;
-      return { data: (await API.request({ ...options, signal })).data };
+      const { data } = await API.request({ ...options, signal });
+      if (
+        options.url === '/jobs' &&
+        options.params &&
+        (!Array.isArray(data.items) || !Number.isInteger(data.total))
+      ) {
+        return { error: { message: 'The job board needs an updated server. Please retry later.' } };
+      }
+      return { data };
     } catch (error) {
       const { status, data } = error.response || {};
       const message =
@@ -37,8 +45,14 @@ export const portal = createApi({
       query: (data) => ({ url: '/resume/upload', method: 'post', data, timeout: 90000 }),
       invalidatesTags: ['Account'],
     }),
-    jobs: build.query({ query: (params) => ({ url: '/jobs', params }), providesTags: ['Jobs'] }),
-    job: build.query({ query: (id) => '/jobs/' + id, providesTags: ['Jobs'] }),
+    jobs: build.query({
+      query: (params) => ({ url: '/jobs', params, publicRead: true }),
+      providesTags: ['Jobs'],
+    }),
+    job: build.query({
+      query: (id) => ({ url: '/jobs/' + id, publicRead: true }),
+      providesTags: ['Jobs'],
+    }),
     saved: build.query({ query: () => '/jobs/saved', providesTags: ['Saved'] }),
     bookmark: build.mutation({
       query: ({ id, saved }) => ({ url: '/jobs/' + id + '/save', method: saved ? 'delete' : 'put' }),

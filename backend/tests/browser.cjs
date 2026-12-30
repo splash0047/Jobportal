@@ -92,7 +92,29 @@ async function run() {
     executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
   });
   const c = (active = await page(1440, 960));
-  await c.goto(url);
+  // Reproduce a hosting rewrite to index.html, then an outdated API shape.
+  const listings = '**/api/jobs?limit=12';
+  for (const [contentType, body] of [
+    ['text/html', '<html></html>'],
+    ['application/json', '[]'],
+  ]) {
+    await c.route(
+      listings,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType,
+          body,
+          headers: {
+            'Access-Control-Allow-Origin': url,
+          },
+        }),
+      { times: 1 },
+    );
+    await c.goto(url);
+    await c.getByRole('alert').waitFor();
+  }
+  await click(c, 'Retry');
   await wait(c, 'Frontend Engineer');
   await snap(c, 'board');
   for (const width of [390, 320, 768, 1024, 1150]) {
