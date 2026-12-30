@@ -1,0 +1,129 @@
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Moon, Sun, LogOut, Menu, X, ArrowUpRight } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import { useEffect, useState } from 'react';
+import API, { cookieMode } from '../services/api';
+import toast from 'react-hot-toast';
+import { sessionChanged } from '../redux/store';
+
+export default function Header({ user }) {
+  const dispatch = useDispatch(),
+    navigate = useNavigate(),
+    location = useLocation();
+  const [menu, setMenu] = useState(false);
+  const [dark, setDark] = useState(
+    () =>
+      localStorage.theme === 'dark' ||
+      (!localStorage.theme && matchMedia('(prefers-color-scheme: dark)').matches),
+  );
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+  useEffect(() => {
+    setMenu(false);
+  }, [location]);
+  async function logout() {
+    try {
+      if (cookieMode) await API.post('/auth/logout');
+      dispatch(sessionChanged(null));
+      navigate('/', { replace: true });
+    } catch {
+      toast.error('Could not sign out. Check your connection and retry.');
+    }
+  }
+  const hiring = user?.role === 'recruiter';
+  const links = hiring
+    ? [
+        ['/employer-dashboard', 'Overview'],
+        ['/manage-jobs', 'Listings'],
+        ['/applications', 'Applicants'],
+        ['/company-profile', 'Company'],
+      ]
+    : [
+        ['/find-jobs', 'Find jobs'],
+        ['/saved-jobs', 'Saved jobs'],
+        ['/my-applications', 'Applications'],
+      ];
+  return (
+    <header
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setMenu(false);
+      }}
+    >
+      <div className="wrap bar">
+        <Link className="brand" to={hiring ? '/employer-dashboard' : '/'}>
+          <img src="/favicon.svg" width="36" height="36" alt="" />
+          WorkFlow
+        </Link>
+        <nav id="navigation" className={menu ? 'expanded' : ''}>
+          {links.map(([path, label]) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                isActive ||
+                (path === '/find-jobs' && ['/', '/jobs'].includes('/' + location.pathname.split('/')[1]))
+                  ? 'current'
+                  : ''
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+          {!user && (
+            <Link to="/signup?role=recruiter">
+              For employers <ArrowUpRight size={15} />
+            </Link>
+          )}
+          {hiring && <Link to="/find-jobs">Job board</Link>}
+        </nav>
+        <div className="actions">
+          <button
+            className="icon theme"
+            aria-label={dark ? 'Light theme' : 'Dark theme'}
+            onClick={() => {
+              localStorage.theme = dark ? 'light' : 'dark';
+              setDark(!dark);
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          {user ? (
+            <>
+              {hiring ? (
+                <Link className="btn" to="/post-job">
+                  Post a job
+                </Link>
+              ) : (
+                <Link to="/profile" className="avatar" aria-label="My profile">
+                  {user.name[0]}
+                </Link>
+              )}
+              <button className="icon" title="Sign out" aria-label="Sign out" onClick={logout}>
+                <LogOut />
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="login" to="/login">
+                Sign in
+              </Link>
+              <Link className="btn ink join" to="/signup">
+                Sign up
+              </Link>
+            </>
+          )}
+          <button
+            className="icon mobile"
+            aria-label="Menu"
+            aria-controls="navigation"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

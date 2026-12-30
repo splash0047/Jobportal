@@ -1,4 +1,4 @@
-# JobPortal web client
+# WorkFlow web client
 
 React/Vite client for the candidate and recruiter workflows. Read the [repository README](../../README.md) for setup, architecture, required services, security boundaries and deployment checks.
 
