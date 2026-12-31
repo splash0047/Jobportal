@@ -78,3 +78,32 @@ test('drive tags use specific hiring wording only', () => {
     ['drive', 'graduate'],
   );
 });
+test('recruitment duties are distinct from invitations to applicants', () => {
+  const drives = require('../careers/drives');
+  const tags = (title, text, type = 'Full-time') => drives(title, type, text).map((d) => d.tag);
+  assert.deepEqual(
+    tags(
+      'Talent Acquisition Intern',
+      'Support hiring drives. Assist with walk-in drives and other campaigns.',
+      'Internship',
+    ),
+    ['internship'],
+  );
+  assert.deepEqual(
+    tags('Talent Acquisition Specialist', 'Experience with large recruitment drives.'),
+    [],
+  );
+  assert.deepEqual(
+    tags('Operations analyst', 'You will coordinate job fairs and hiring drives.'),
+    [],
+  );
+  assert.deepEqual(tags('Coordinator', 'Hiring driver required'), []);
+  assert.deepEqual(
+    tags('HR Associate', 'Assist with hiring drives. Register for our hiring drive.'),
+    ['drive'],
+  );
+  assert.deepEqual(tags('Walk-in interview for recruiters', 'Support scheduling.'), ['walkin']);
+  assert.deepEqual(tags('Analyst', 'No walk-in interviews. Apply for the off-campus drive.'), [
+    'drive',
+  ]);
+});
