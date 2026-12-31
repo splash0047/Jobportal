@@ -15,7 +15,32 @@ const { rateLimit } = require('express-rate-limit');
 // Load env vars
 dotenv.config();
 
+const { randomUUID } = require('node:crypto');
+const path = require('node:path');
+const feeds = require('./careers/sync');
 const app = express();
+const hops = Number(process.env.TRUST_PROXY_HOPS);
+if (Number.isInteger(hops) && hops >= 1 && hops <= 5) app.set('trust proxy', hops);
+app.use((req, res, next) => {
+  const requestId = randomUUID(),
+    start = Date.now();
+  res.set('X-Request-Id', requestId);
+  res.on('finish', () => {
+    const durationMs = Date.now() - start;
+    if (res.statusCode >= 400 || durationMs >= 1000)
+      console.log(
+        JSON.stringify({
+          event: 'http_request',
+          requestId,
+          method: req.method,
+          route: req.route?.path,
+          status: res.statusCode,
+          durationMs,
+        }),
+      );
+  });
+  next();
+});
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((s) => s.trim());
@@ -52,7 +77,8 @@ app.use(
           'https://fonts.gstatic.com',
           'https://cdn.jsdelivr.net',
         ],
-        'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'], // Allow scripts if needed too
+        'script-src': ["'self'"],
+        'upgrade-insecure-requests': null,
         'img-src': ["'self'", 'data:', 'https://res.cloudinary.com'], // Allow Cloudinary images
       },
     },
@@ -60,10 +86,26 @@ app.use(
 );
 
 // Basic Route
-app.get('/', (req, res) => {
-  res.send('API is running...');
-});
+const serveWeb = process.env.SERVE_WEB === 'true';
+if (!serveWeb)
+  app.get('/', (req, res) => {
+    res.send('API is running...');
+  });
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+app.get(
+  '/health/feeds',
+  require('./middleware/asyncHandler')(async (_req, res) => {
+    const boards = await feeds.health();
+    const enabled = process.env.CAREER_SYNC !== 'off';
+    const degraded =
+      enabled &&
+      (!boards.length || boards.some((b) => ['failed', 'stale', 'partial'].includes(b.status)));
+    res
+      .set('Cache-Control', 'no-store')
+      .status(degraded ? 503 : 200)
+      .json({ enabled, boards });
+  }),
+);
 app.get('/ready', (req, res) =>
   res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
     status: mongoose.connection.readyState === 1 ? 'ready' : 'database unavailable',
@@ -81,9 +123,28 @@ app.use(
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/jobs', require('./routes/jobRoutes'));
+if (process.env.RESUME_UPLOADS === 'off') {
+  app.use('/api/resume', (_req, res) =>
+    res.status(503).json({ message: 'Resume storage is disabled on this deployment.' }),
+  );
+}
+app.use(
+  '/api/resume/upload',
+  rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-7', legacyHeaders: false }),
+);
 app.use('/api/resume', require('./routes/resumeRoutes'));
 app.use('/api/applications', require('./routes/applicationRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));
+app.use('/api', (_req, res) => res.status(404).json({ message: 'Unknown endpoint' }));
+if (serveWeb) {
+  const dist = path.resolve(__dirname, 'public');
+  app.use(express.static(dist));
+  app.get('*', (req, res, next) =>
+    req.accepts('html') && !path.extname(req.path)
+      ? res.sendFile(path.join(dist, 'index.html'))
+      : next(),
+  );
+}
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON' });
@@ -102,6 +163,7 @@ const io = require('socket.io')(server, {
     methods: ['GET', 'POST'],
   },
 });
+app.set('io', io);
 io.engine.use(cookieParser());
 io.use(async (socket, next) => {
   try {
@@ -112,8 +174,9 @@ io.use(async (socket, next) => {
       ((sameOrigin || allowedOrigins.includes(origin)) && socket.request.cookies?.[cookieName]);
     if (!token) return next(new Error('Authentication required'));
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('_id role');
-    if (!user) return next(new Error('Authentication required'));
+    const user = await User.findById(decoded.id).select('_id role sessionVersion');
+    if (!user || (user.sessionVersion || 0) !== (decoded.sv || 0))
+      return next(new Error('Authentication required'));
     socket.user = user;
     socket.expiresAt = decoded.exp * 1000;
     next();
@@ -156,15 +219,11 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
-  const required = [
-    'MONGO_URI',
-    'JWT_SECRET',
-    'CLIENT_ORIGIN',
-    'CLOUDINARY_CLOUD_NAME',
-    'CLOUDINARY_API_KEY',
-    'CLOUDINARY_API_SECRET',
-  ];
-  if (process.env.NODE_ENV === 'production') required.push('CLAMSCAN_COMMAND');
+  const required = ['MONGO_URI', 'JWT_SECRET', 'CLIENT_ORIGIN'];
+  if (process.env.RESUME_UPLOADS !== 'off') {
+    required.push('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
+    if (process.env.NODE_ENV === 'production') required.push('CLAMSCAN_COMMAND');
+  }
   const missing = required.filter(
     (key) => !process.env[key] || process.env[key].startsWith('replace-with-'),
   );
@@ -175,6 +234,17 @@ if (require.main === module) {
     process.exit(1);
   }
   connectDB().then(() => {
+    const stopFeeds = feeds.startScheduler(app.locals);
+    function shutdown() {
+      stopFeeds();
+      setTimeout(() => process.exit(1), 25000).unref();
+      io.close(async () => {
+        await mongoose.disconnect();
+        process.exit(0);
+      });
+    }
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
     server.listen(PORT, () => {
       console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
     });

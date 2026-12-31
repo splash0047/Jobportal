@@ -1,3 +1,4 @@
+import { publicBoard } from './publicBoard';
 import axios from 'axios';
 import { apiBase } from './apiBase.mjs';
 
@@ -7,6 +8,7 @@ export const cookieMode = import.meta.env.VITE_AUTH_MODE !== 'bearer';
 const marker = 'workflow-session';
 localStorage.removeItem('token');
 export function readSession() {
+  if (publicBoard) return null;
   return cookieMode ? localStorage.getItem(marker) : sessionStorage.getItem(marker);
 }
 export function writeSession(value) {

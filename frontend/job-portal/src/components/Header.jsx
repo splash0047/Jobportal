@@ -1,8 +1,9 @@
+import { publicBoard } from '../services/publicBoard';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Moon, Sun, LogOut, Menu, X, ArrowUpRight } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useEffect, useState } from 'react';
-import API, { cookieMode } from '../services/api';
+import API from '../services/api';
 import toast from 'react-hot-toast';
 import { sessionChanged } from '../redux/store';
 
@@ -24,7 +25,9 @@ export default function Header({ user }) {
   }, [location]);
   async function logout() {
     try {
-      if (cookieMode) await API.post('/auth/logout');
+      await API.post('/auth/logout').catch((error) => {
+        if (error.response?.status !== 401) throw error;
+      });
       dispatch(sessionChanged(null));
       navigate('/', { replace: true });
     } catch {
@@ -32,18 +35,20 @@ export default function Header({ user }) {
     }
   }
   const hiring = user?.role === 'recruiter';
-  const links = hiring
-    ? [
-        ['/employer-dashboard', 'Overview'],
-        ['/manage-jobs', 'Listings'],
-        ['/applications', 'Applicants'],
-        ['/company-profile', 'Company'],
-      ]
-    : [
-        ['/find-jobs', 'Find jobs'],
-        ['/saved-jobs', 'Saved jobs'],
-        ['/my-applications', 'Applications'],
-      ];
+  const links = publicBoard
+    ? [['/find-jobs', 'Find jobs']]
+    : hiring
+      ? [
+          ['/employer-dashboard', 'Overview'],
+          ['/manage-jobs', 'Listings'],
+          ['/applications', 'Applicants'],
+          ['/company-profile', 'Company'],
+        ]
+      : [
+          ['/find-jobs', 'Find jobs'],
+          ['/saved-jobs', 'Saved jobs'],
+          ['/my-applications', 'Applications'],
+        ];
   return (
     <header
       onKeyDown={(e) => {
@@ -70,7 +75,7 @@ export default function Header({ user }) {
               {label}
             </NavLink>
           ))}
-          {!user && (
+          {!publicBoard && !user && (
             <Link to="/signup?role=recruiter">
               For employers <ArrowUpRight size={15} />
             </Link>
@@ -88,7 +93,9 @@ export default function Header({ user }) {
           >
             {dark ? <Sun /> : <Moon />}
           </button>
-          {user ? (
+          {publicBoard ? (
+            <span className="preview-label">India · Careers</span>
+          ) : user ? (
             <>
               {hiring ? (
                 <Link className="btn" to="/post-job">
@@ -99,7 +106,12 @@ export default function Header({ user }) {
                   {user.name[0]}
                 </Link>
               )}
-              <button className="icon" title="Sign out" aria-label="Sign out" onClick={logout}>
+              <button
+                className="icon"
+                title="Sign out on all devices"
+                aria-label="Sign out"
+                onClick={logout}
+              >
                 <LogOut />
               </button>
             </>

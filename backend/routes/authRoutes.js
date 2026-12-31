@@ -36,15 +36,7 @@ router.post(
   ],
   handle(loginUser),
 );
-router.post(
-  '/logout',
-  (req, res, next) => {
-    if (req.get('X-Session-Mode') !== 'cookie')
-      return res.status(400).json({ message: 'Expected browser session' });
-    next();
-  },
-  require('../utils/session').clearSession,
-);
+router.post('/logout', protect, handle(require('../utils/session').clearSession));
 router.get('/me', protect, getCurrentUser);
 router.patch(
   '/me',

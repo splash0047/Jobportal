@@ -9,6 +9,7 @@ const publicUser = (user) => ({
   role: user.role,
   profile: user.profile,
   companyProfile: user.companyProfile,
+  resumeEnabled: process.env.RESUME_UPLOADS !== 'off',
   hasResume: Boolean(user.resumeAsset?.publicId),
 });
 const getCurrentUser = (req, res) => res.json(publicUser(req.user));
@@ -74,7 +75,7 @@ const registerUser = async (req, res) => {
       // Don't fail the registration if email fails
     }
 
-    authenticate(req, res.status(201), publicUser(user));
+    authenticate(req, res.status(201), publicUser(user), user.sessionVersion);
   } else {
     res.status(400).json({ message: 'Invalid user data' });
   }
@@ -89,7 +90,7 @@ const loginUser = async (req, res) => {
   const user = await User.findOne({ email });
 
   if (user && (await user.matchPassword(password))) {
-    authenticate(req, res, publicUser(user));
+    authenticate(req, res, publicUser(user), user.sessionVersion);
   } else {
     res.status(401).json({ message: 'Invalid email or password' });
   }

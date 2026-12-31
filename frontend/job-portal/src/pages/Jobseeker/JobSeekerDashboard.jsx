@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, MapPin, SlidersHorizontal, ArrowRight, ArrowUpDown, ChevronLeft } from 'lucide-react';
 import { portal } from '../../redux/portal';
 import { QueryState, Empty } from '../../components/UI';
 import JobCard from './Components/JobCard';
+import { publicBoard } from '../../services/publicBoard';
 import { types } from '../../services/format';
 
 export default function Board({ user }) {
@@ -11,12 +12,21 @@ export default function Board({ user }) {
   const [show, setShow] = useState(false);
   const values = Object.fromEntries(params);
   const filters = Object.fromEntries(
-    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'after']
+    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'source', 'after']
       .filter((k) => values[k])
       .map((k) => [k, values[k]]),
   );
-  const result = portal.useJobsQuery({ ...filters, limit: 12 });
+  const result = portal.useJobsQuery(
+    { ...filters, limit: 12 },
+    { pollingInterval: 300000, skipPollingIfUnfocused: true },
+  );
   const data = result.currentData;
+  const { refetch } = result;
+  useEffect(() => {
+    if (!data?.refreshing) return;
+    const timer = setTimeout(refetch, 3000);
+    return () => clearTimeout(timer);
+  }, [data?.refreshing, refetch, result.fulfilledTimeStamp]);
   const selected = filters.type?.split(',') || [];
   const trail = params.getAll('prev').filter((s) => /^\d{13}_[a-f0-9]{24}$/.test(s));
   function update(changes) {
@@ -39,14 +49,19 @@ export default function Board({ user }) {
     const form = new FormData(e.currentTarget);
     update({ q: form.get('q').trim(), location: form.get('location').trim() });
   };
-  const active = selected.length + Number(!!filters.paid) + Number(!!filters.days);
+  const active =
+    selected.length + Number(!!filters.paid) + Number(!!filters.days) + Number(!!filters.source);
   return (
     <div className="wrap board">
       <section className="sky">
         <h1>
           Find your <em>next role.</em>
         </h1>
-        <p>Search by title, company or skill. Keep track of every application.</p>
+        <p>
+          {publicBoard
+            ? 'Browse openings in India and apply on the employer’s career site.'
+            : 'Search by title, company or skill. Track applications made here.'}
+        </p>
         <form
           role="search"
           className="search"
@@ -91,6 +106,22 @@ export default function Board({ user }) {
               Clear all
             </button>
           </div>
+          <fieldset>
+            <legend>Source</legend>
+            <select
+              aria-label="Job source"
+              value={filters.source || ''}
+              onChange={(e) => update({ source: e.target.value })}
+            >
+              <option value="">All sources</option>
+              {(publicBoard
+                ? ['Greenhouse', 'Lever', 'Ashby']
+                : data?.providers || ['WorkFlow', 'Greenhouse', 'Lever', 'Ashby']
+              ).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </fieldset>
           <fieldset>
             <legend>Job type</legend>
             {types.map((type) => (
@@ -184,6 +215,11 @@ export default function Board({ user }) {
                 ))}
             </div>
           )}
+          {data?.unavailable?.length > 0 && (
+            <p role="status" className="feed-note">
+              Some listings are temporarily unavailable from {data.unavailable.join(', ')}.
+            </p>
+          )}
           <QueryState query={result}>
             {data?.items.length ? (
               <div className="stack">
@@ -191,12 +227,24 @@ export default function Board({ user }) {
                   <JobCard key={job._id} job={job} user={user} />
                 ))}
               </div>
+            ) : data?.refreshing ? (
+              <p role="status">Checking company career sites for openings…</p>
+            ) : data?.unavailable?.length ? (
+              <Empty
+                title="No results available"
+                detail="Some career sites could not be reached. Try again shortly."
+              />
             ) : Object.keys(filters).length ? (
               <Empty
                 title="No matching roles"
                 detail="Try a broader location or remove a filter."
                 to="/find-jobs"
                 label="Show all jobs"
+              />
+            ) : publicBoard ? (
+              <Empty
+                title="No openings right now"
+                detail="Check again later for updates from company career sites."
               />
             ) : (
               <Empty

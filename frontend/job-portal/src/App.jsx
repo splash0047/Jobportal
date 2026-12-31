@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { publicBoard } from './services/publicBoard';
 import { Toaster } from 'react-hot-toast';
 import { lazy, Suspense, useEffect } from 'react';
 import { useSelector } from 'react-redux';
@@ -55,13 +56,14 @@ function Portal() {
                 <Route key={path} path={path} element={<Board user={user} />} />
               ))}
               <Route path="/jobs/:jobId" element={<Details user={user} />} />
-              {['/login', '/signup'].map((path) => (
-                <Route
-                  path={path}
-                  key={path}
-                  element={<Auth key={path} signup={path === '/signup'} user={user} />}
-                />
-              ))}
+              {!publicBoard &&
+                ['/login', '/signup'].map((path) => (
+                  <Route
+                    path={path}
+                    key={path}
+                    element={<Auth key={path} signup={path === '/signup'} user={user} />}
+                  />
+                ))}
               <Route element={<Guard role="candidate" user={user} />}>
                 <Route path="/saved-jobs" element={<Saved user={user} />} />
                 <Route path="/my-applications" element={<Tracker user={user} />} />

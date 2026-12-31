@@ -20,7 +20,11 @@ const applyForJob = async (req, res) => {
     return res.status(404).json({ message: 'Job not found' });
   }
 
+  if (job.external)
+    return res.status(409).json({ message: 'Use the original career site to apply for this listing.' });
   if (job.closedAt) return res.status(409).json({ message: 'This job is closed' });
+  if (process.env.RESUME_UPLOADS === 'off')
+    return res.status(503).json({ message: 'Résumé storage is disabled on this deployment.' });
   // Rely on the unique compound index, including for concurrent submissions.
   if (!req.user.resumeAsset?.publicId)
     return res.status(400).json({ message: 'Upload a resume before applying' });

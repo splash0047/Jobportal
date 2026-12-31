@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bookmark, MapPin, BriefcaseBusiness, Banknote, Clock3 } from 'lucide-react';
+import { publicBoard } from '../../../services/publicBoard';
+import { ArrowUpRight, Bookmark, MapPin, BriefcaseBusiness, Banknote, Clock3 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { portal } from '../../../redux/portal';
 import { company, age, date } from '../../../services/format';
@@ -14,7 +15,7 @@ export function BookmarkButton({ job, user }) {
   });
   const [toggle, state] = portal.useBookmarkMutation();
   const saved = query.currentData?.some((item) => item._id === job._id) || false;
-  if (user?.role === 'recruiter' || (job.closedAt && !saved)) return null;
+  if (publicBoard || user?.role === 'recruiter' || (job.closedAt && !saved)) return null;
   const label = saved ? 'Remove from saved jobs' : user ? 'Save job' : 'Sign in to save job';
   async function change() {
     if (!user)
@@ -64,10 +65,13 @@ export function Meta({ job }) {
         <MapPin />
         {job.location}
       </span>
-      <span>
-        <BriefcaseBusiness />
-        {job.type}
-      </span>
+      {job.type !== 'Unspecified' && (
+        <span>
+          <BriefcaseBusiness />
+          {job.type}
+        </span>
+      )}
+      {job.external?.workplace && <span>{job.external.workplace}</span>}
       {job.salary && (
         <span>
           <Banknote />
@@ -78,10 +82,37 @@ export function Meta({ job }) {
   );
 }
 
+export function ExternalApply({ job, compact = false }) {
+  const source = job.external;
+  if (
+    !source ||
+    job.closedAt ||
+    Date.parse(source.deadline) <= Date.now() ||
+    Date.parse(source.expiresAt) <= Date.now()
+  )
+    return null;
+  return (
+    <a
+      className={compact ? 'text direct' : 'btn'}
+      href={source.applyUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={'Apply at ' + source.company + ' for ' + job.title}
+    >
+      {compact
+        ? 'Apply'
+        : source.provider === 'Jooble'
+          ? 'View on Jooble'
+          : 'Apply at ' + source.company}
+      <ArrowUpRight />
+    </a>
+  );
+}
+
 export default function JobCard({ job, user }) {
   const { pathname, search } = useLocation();
   const name = company(job);
-  const skills = job.skillsRequired || [];
+  const skills = job.external?.topics || job.skillsRequired || [];
   const known = user?.profile?.skills?.map((s) => s.toLowerCase()) || [];
   return (
     <article className="job panel">
@@ -92,7 +123,9 @@ export default function JobCard({ job, user }) {
             {job.title}
           </Link>
         </h3>
-        <p>{name}</p>
+        <p>
+          {name} {job.external && <span className="provider">via {job.external.provider}</span>}
+        </p>
       </div>
       <div className="job-tools">
         {job.closedAt ? (
@@ -100,6 +133,7 @@ export default function JobCard({ job, user }) {
         ) : (
           <time title={date(job.createdAt)}>
             <Clock3 />
+            {job.external && !job.external.publishedAt ? 'Found ' : ''}
             {age(job.createdAt)}
           </time>
         )}
@@ -107,13 +141,16 @@ export default function JobCard({ job, user }) {
       </div>
       <div className="job-bottom">
         <Meta job={job} />
-        <div className="chips">
-          {skills.slice(0, 5).map((skill, i) => (
-            <span key={i} className={'tag ' + (known.includes(skill.toLowerCase()) ? 'known' : '')}>
-              {skill}
-            </span>
-          ))}
-          {skills.length > 5 && <span className="tag">+{skills.length - 5}</span>}
+        <div className="spread source-actions">
+          <div className="chips">
+            {skills.slice(0, 5).map((skill, i) => (
+              <span key={i} className={'tag ' + (known.includes(skill.toLowerCase()) ? 'known' : '')}>
+                {skill}
+              </span>
+            ))}
+            {skills.length > 5 && <span className="tag">+{skills.length - 5}</span>}
+          </div>
+          <ExternalApply compact job={job} />
         </div>
       </div>
     </article>

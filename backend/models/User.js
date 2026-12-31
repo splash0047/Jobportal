@@ -11,6 +11,7 @@ const userSchema = mongoose.Schema({
         required: true,
         unique: true
     },
+    sessionVersion: { type: Number, default: 0 },
     password: {
         type: String,
         required: true
