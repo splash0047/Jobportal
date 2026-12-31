@@ -86,6 +86,7 @@ const createJob = async (req, res) => {
   const job = await Job.create({
     title,
     description,
+    criteria: require('../careers/fit').extract(description),
     eligibility: eligibility(title, type, description),
     skillsRequired: uniqueSkills(skillsRequired),
     location,

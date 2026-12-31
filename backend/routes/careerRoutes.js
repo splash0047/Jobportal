@@ -9,6 +9,18 @@ const User = require('../models/User');
 const External = require('../models/ExternalApplication');
 
 router.use(protect, authorize('candidate'));
+router.get(
+  '/fit/:id',
+  param('id').isMongoId(),
+  validate,
+  handle(async (req, res) => {
+    const job = await Job.findById(req.params.id).lean();
+    if (!job) return res.status(404).json({ message: 'Listing unavailable.' });
+    res.json(
+      require('../careers/fit').evaluate(job, req.user.preferences, req.user.profile?.skills),
+    );
+  }),
+);
 const id = [param('id').isMongoId(), validate];
 router.get(
   '/alerts',

@@ -30,6 +30,18 @@ const userSchema = mongoose.Schema(
       default: 'candidate',
       required: true,
     },
+    preferences: {
+      year: Number,
+      cgpa: Number,
+      percent: Number,
+      backlogs: Number,
+      years: Number,
+      degree: String,
+      branch: String,
+      location: String,
+      salary: Number,
+      role: String,
+    },
     profile: {
       skills: [String],
       experience: String, // Can be elaborated later

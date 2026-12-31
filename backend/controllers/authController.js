@@ -9,6 +9,7 @@ const publicUser = (user) => ({
   role: user.role,
   verified: Boolean(user.verifiedAt),
   mailAvailable: Boolean(require('../mail/delivery').provider()),
+  preferences: user.preferences,
   profile: user.profile,
   companyProfile: user.companyProfile,
   resumeMode: process.env.RESUME_UPLOADS === 'pages' ? 'pages' : 'pdf',
@@ -21,6 +22,40 @@ const updateProfile = async (req, res) => {
   const user = await User.findById(req.user._id);
   if (!user) return res.status(404).json({ message: 'User not found' });
   if (user.role === 'candidate') {
+    if (req.body.preferences !== undefined) {
+      const input = req.body.preferences;
+      const prefs = {};
+      const invalid = () =>
+        res.status(400).json({ message: 'Check the academic and preference fields.' });
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return invalid();
+      for (const [key, max] of Object.entries({
+        year: 2100,
+        cgpa: 10,
+        percent: 100,
+        backlogs: 100,
+        years: 80,
+        salary: 10000,
+      })) {
+        const n = input[key];
+        if (n == null || n === '') continue;
+        if (
+          typeof n !== 'number' ||
+          !Number.isFinite(n) ||
+          n < 0 ||
+          n > max ||
+          (key === 'year' && n < 1950) ||
+          (['year', 'backlogs'].includes(key) && !Number.isInteger(n))
+        )
+          return invalid();
+        prefs[key] = n;
+      }
+      for (const key of ['degree', 'branch', 'location', 'role']) {
+        if (input[key] == null) continue;
+        if (typeof input[key] !== 'string' || input[key].length > 80) return invalid();
+        prefs[key] = input[key].trim();
+      }
+      user.preferences = prefs;
+    }
     if (!user.profile) user.profile = {};
     if (req.body.bio !== undefined) user.profile.bio = req.body.bio;
     if (req.body.skills) user.profile.skills = uniqueSkills(req.body.skills);

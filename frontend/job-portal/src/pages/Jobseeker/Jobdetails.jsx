@@ -1,3 +1,4 @@
+import { Fit } from './Fit';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -166,6 +167,7 @@ export default function Details({ user }) {
                   )}
                 </>
               )}
+              {user?.role === 'candidate' && <Fit job={job} />}
               <h2>{job.external ? 'From the posting' : 'About the role'}</h2>
               <p className="prose">{job.description}</p>
               {org?.description && (

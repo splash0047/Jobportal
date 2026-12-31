@@ -1,0 +1,56 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { extract, evaluate } = require('../careers/fit');
+const { parseFeed, sources } = require('../careers/feeds');
+test('criteria retain complete source evidence beyond the excerpt and distinguish skill overlap', () => {
+  const text =
+    'Graduation year: 2026 or 2027\nEligible degrees: B.Tech / MCA\nBranches: CSE, ECE\nMinimum 7.5 CGPA\nAt least 65% aggregate\nNo active backlogs\n2+ years of relevant experience\nReact and Python';
+  const board = sources({})[0];
+  const [job] = parseFeed(board, {
+    jobs: [
+      {
+        id: 42,
+        title: 'Engineer',
+        location: { name: 'Pune, India' },
+        absolute_url: 'https://job-boards.greenhouse.io/' + board.slug + '/jobs/42',
+        content: 'Role details. '.repeat(85) + '\n' + text,
+      },
+    ],
+  }).jobs;
+  assert(!job.description.includes('Graduation year'));
+  const result = evaluate(
+    job,
+    {
+      year: 2027,
+      degree: 'BTech',
+      branch: 'CSE',
+      cgpa: 7.5,
+      percent: 72,
+      backlogs: 0,
+      years: 1,
+      location: 'Pune',
+    },
+    ['react'],
+  );
+  assert.equal(result.confirmed, 6);
+  assert.equal(result.conflicts, 1);
+  assert.equal(result.coverage, 50);
+  assert.equal(result.place, true);
+  assert.deepEqual(result.missing, ['Python']);
+  assert(result.checks.every((c) => text.includes(c.evidence)));
+  assert.equal(evaluate(job).gaps, 7);
+});
+test('uncertain thresholds stay unknown and empty skills have no score', () => {
+  for (const text of [
+    'Minimum 3.0 CGPA / 4',
+    '2 years experience preferred',
+    '3 years experience or equivalent',
+    'Up to 5 years of experience',
+    'Graduation year: 2024-2026',
+    'Class of 2025\nClass of 2027',
+    'Internship',
+  ]) {
+    assert.deepEqual(extract(text), [], text);
+  }
+  assert.equal(evaluate({ description: 'Internship' }).coverage, null);
+});

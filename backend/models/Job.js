@@ -59,6 +59,12 @@ const jobSchema = mongoose.Schema(
       default: undefined,
     },
     firstSeenAt: { type: Date, default: Date.now, immutable: true },
+    criteria: {
+      type: [
+        new mongoose.Schema({ key: String, values: [String], evidence: String }, { _id: false }),
+      ],
+      default: undefined,
+    },
     eligibility: {
       type: new mongoose.Schema(
         {

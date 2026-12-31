@@ -1,3 +1,4 @@
+import { Preferences } from './Fit';
 import Security from '../Auth/Security';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -13,7 +14,16 @@ export default function Profile({ user }) {
   const { state } = useLocation();
   async function submit(e) {
     e.preventDefault();
-    const response = await save({ bio: e.currentTarget.elements.bio.value, skills: list(skills) });
+    const preferences = {};
+    for (const field of e.currentTarget.elements) {
+      if (!field.name || field.name === 'bio' || field.value === '') continue;
+      preferences[field.name] = field.type === 'number' ? field.valueAsNumber : field.value;
+    }
+    const response = await save({
+      preferences,
+      bio: e.currentTarget.elements.bio.value,
+      skills: list(skills),
+    });
     if (response.data) {
       setSkills(response.data.profile.skills.join(', '));
       toast.success('Profile saved');
@@ -57,6 +67,7 @@ export default function Profile({ user }) {
             Separate up to 60 skills with commas. Matches use the skills you save here, ignoring
             letter case.
           </p>
+          <Preferences prefs={user.preferences} />
           <FormError error={result.error} />
           <button className="btn" disabled={result.isLoading || list(skills).length > 60}>
             Save profile
