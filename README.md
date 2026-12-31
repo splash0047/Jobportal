@@ -8,7 +8,7 @@ A candidate and recruiter application built with React, Express, MongoDB and Soc
 
 ## Find real openings
 
-WorkFlow imports India openings from DoorDash India, NICE, Zeta and OpenGov using Greenhouse, Lever and Ashby. Search by company, location, keyword or source. Apply opens the specific employer form. Saved jobs remain accessible after closure. WorkFlow tracks submissions for jobs posted directly on this platform.
+WorkFlow imports India openings from [55 employer boards](backend/careers/boards.json) using Greenhouse, Lever and Ashby. Filter by city, company, skill, source, internship or experience. Follow a search to see new matches in Alerts. Apply opens the employer form. Select **I applied** after submitting to track an external application yourself. WorkFlow submissions and recruiter decisions remain separate.
 
 [Run with Docker Compose, configure feeds and test real application links](docs/CAREER_FEEDS.md)
 

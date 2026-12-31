@@ -48,3 +48,20 @@ Connect to the Express origin with `withCredentials: true` in cookie mode or `au
 ## PDF extraction service
 
 The backend calls `POST /parse-resume` with multipart field `file` and header `X-Service-Token: <AI_SERVICE_TOKEN>`. The same service token must be configured on both services. The service rejects unauthenticated, oversized or non-PDF uploads and deletes its temporary file after parsing. `GET /health` is public. Restrict network access to the service in deployment.
+
+## Early career and personal job tools
+
+The public jobs query accepts one optional `level` value of `intern`, `fresher` or `one`. Paginated responses include the number of distinct external companies that match. Qualifying jobs include `eligibility.level` and `eligibility.evidence`. Listings without evidence remain in the unrestricted search.
+
+All routes below require a candidate session and use the authenticated user as owner.
+
+| Method | Path | Effect |
+| --- | --- | --- |
+| POST | /api/career/alerts | Follow the jobs query string, excluding pagination and order. Up to ten distinct saved filters per user. |
+| GET | /api/career/alerts | Return each search, unread count and up to five recent matches. |
+| PATCH | /api/career/alerts/:id | Mark all matches read. |
+| DELETE | /api/career/alerts/:id | Stop following. |
+| PUT | /api/career/tracker/:jobId | Record an open external listing as Applied. Repeating the request preserves its stage. |
+| GET | /api/career/tracker | List manual records, including jobs that have closed. |
+| PATCH | /api/career/tracker/:jobId | Set the status field to Applied, Interview, Offer, Rejected or Withdrawn. |
+| DELETE | /api/career/tracker/:jobId | Remove the personal record. This has no effect on the employer site. |

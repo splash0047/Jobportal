@@ -1,12 +1,8 @@
 // Shared by the MongoDB importer and the read-only Netlify preview.
 // Only operators choose boards. A request can never supply an upstream URL.
 
-const boards = [
-  { provider: 'Greenhouse', slug: 'doordashindia', company: 'DoorDash India' },
-  { provider: 'Greenhouse', slug: 'nice', company: 'NICE' },
-  { provider: 'Lever', slug: 'zeta', company: 'Zeta' },
-  { provider: 'Ashby', slug: 'opengov', company: 'OpenGov' },
-];
+const eligibility = require('./eligibility');
+const boards = require('./boards.json');
 
 function sources(env = process.env) {
   const selected = (env.CAREER_BOARDS || undefined)
@@ -205,14 +201,22 @@ function normalize(board, row, now) {
     row.employmentType || row.categories?.commitment || metadata?.value || row.type,
     title,
   );
-  const text = plain(row.content || row.descriptionPlain || row.snippet);
-  const topics = terms.filter(([, matcher]) => matcher.test(title + ' ' + text)).map(([skill]) => skill);
+  const text = [
+    plain(row.content || row.descriptionPlain || row.snippet),
+    ...(Array.isArray(row.lists) ? row.lists.map((list) => plain(list.content)) : []),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const topics = terms
+    .filter(([, matcher]) => matcher.test(title + ' ' + text))
+    .map(([skill]) => skill);
   const key = [provider, slug, id].join(':');
   const remote = row.workplaceType;
   return {
     title,
     location,
     type,
+    eligibility: eligibility(title, type, text),
     salary: plain(row.salary),
     skillsRequired: [],
     description: excerpt(text) || 'See the employer’s posting for details.',
@@ -228,7 +232,8 @@ function normalize(board, row, now) {
       checkedAt: now,
       topics,
       workplace:
-        { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }[String(remote).toLowerCase()] || '',
+        { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }[String(remote).toLowerCase()] ||
+        '',
     },
   };
 }

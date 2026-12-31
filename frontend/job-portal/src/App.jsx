@@ -8,6 +8,9 @@ import Header from './components/Header';
 import { QueryState } from './components/UI';
 import Board from './pages/Jobseeker/JobSeekerDashboard';
 
+const Alerts = lazy(() =>
+  import('./pages/Jobseeker/CareerTools').then((m) => ({ default: m.Alerts })),
+);
 const Auth = lazy(() => import('./pages/Auth/Login'));
 const Details = lazy(() => import('./pages/Jobseeker/Jobdetails'));
 const Saved = lazy(() => import('./pages/Jobseeker/SavedJobs'));
@@ -64,9 +67,13 @@ function Portal() {
                     element={<Auth key={path} signup={path === '/signup'} user={user} />}
                   />
                 ))}
+              <Route element={publicBoard ? <Outlet /> : <Guard role="candidate" user={user} />}>
+                <Route path="/alerts" element={<Alerts />} />
+                <Route path="/my-applications" element={<Tracker user={user} />} />
+              </Route>
               <Route element={<Guard role="candidate" user={user} />}>
                 <Route path="/saved-jobs" element={<Saved user={user} />} />
-                <Route path="/my-applications" element={<Tracker user={user} />} />
+
                 <Route path="/profile" element={<Profile user={user} />} />
               </Route>
               <Route element={<Guard role="recruiter" user={user} />}>

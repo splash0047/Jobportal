@@ -1,12 +1,9 @@
 # WorkFlow interface
 
-The public entry point is the live job board. Search terms, filters, sort and pagination live in the URL. The site never inserts sample jobs, fake counts or online indicators. An unavailable API offers a retry. An empty search offers a way to change the query.
+The design adapts [Mohammad Ali’s BulkApply reference](https://dribbble.com/shots/26449134-BulkApply-Website-Redesign-Work) to job discovery. WorkFlow does not automatically submit applications.
 
-## Visual system
-
-- DM Sans handles navigation, forms, numbers and job titles. Newsreader italic appears in the board headline. Fontsource packages ship with the build. Lucide supplies the interface icons.
-- Ink (#121c33), paper (#ffffff) and cobalt (#2b50e3) anchor the light palette. The dark palette uses the same semantic variables in [index.css](frontend/job-portal/src/index.css).
-- The [flight illustration](frontend/job-portal/public/flight.svg) is decorative. The adjacent heading and search controls carry all the information.
-- Listing monograms come from employer names. They never imply verification. Skill checks indicate exact profile matches. Text labels identify hiring states.
-- The listing link covers its card. The bookmark is an independent, keyboard-accessible button. Filters collapse below 941 px. The search form stacks at 700 px.
-- Keep the board readable at 320 px, with long job titles and at either theme setting. Run the browser test after changing the layout.
+- DM Sans, deep navy surfaces, teal highlights and rounded controls are shared across candidate and recruiter pages. Dark is the initial theme. The theme switch remembers light mode.
+- The original WebGL sculpture in Orbit.jsx renders a fluted torus once. CSS animates the graphic, cards and transitions. Reduced motion disables animations. Small screens prioritize the search controls.
+- The hero shows filtered opening and external company counts from the API. Job monograms use employer names. Skill checks mean exact matches. Experience tags link to evidence on the details screen.
+- Search, filters, sort and pagination are stored in the URL. Card links, bookmarks, manual tracking and employer links are independent keyboard targets.
+- Run the backend browser tests after changing layout. Check the job board at 320 px, desktop and intermediate widths.

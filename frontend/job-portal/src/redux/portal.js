@@ -7,7 +7,7 @@ export const portal = createApi({
   baseQuery: async (request, { signal }) => {
     try {
       const options = typeof request === 'string' ? { url: request } : request;
-      if (publicBoard && !options.publicRead)
+      if (publicBoard && !options.publicRead && !options.url.startsWith('/career/'))
         return { error: { message: 'Accounts are disabled in this preview.' } };
       const { data } = publicBoard
         ? await previewRequest(options, signal)
@@ -29,11 +29,29 @@ export const portal = createApi({
       return { error: { status, message } };
     }
   },
-  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring'],
+  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring', 'Alerts', 'Tracker'],
   refetchOnMountOrArgChange: true,
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    alerts: build.query({ query: () => '/career/alerts', providesTags: ['Alerts'] }),
+    tracker: build.query({ query: () => '/career/tracker', providesTags: ['Tracker'] }),
+    alertChange: build.mutation({
+      query: ({ id, method, params }) => ({
+        url: '/career/alerts' + (id ? '/' + id : ''),
+        method,
+        params,
+      }),
+      invalidatesTags: ['Alerts'],
+    }),
+    trackChange: build.mutation({
+      query: ({ id, method, status }) => ({
+        url: '/career/tracker/' + id,
+        method,
+        data: { status },
+      }),
+      invalidatesTags: ['Tracker'],
+    }),
     me: build.query({ query: () => '/auth/me', providesTags: ['Account'] }),
     signIn: build.mutation({
       query: ({ signup, data }) => ({
@@ -60,7 +78,10 @@ export const portal = createApi({
     }),
     saved: build.query({ query: () => '/jobs/saved', providesTags: ['Saved'] }),
     bookmark: build.mutation({
-      query: ({ id, saved }) => ({ url: '/jobs/' + id + '/save', method: saved ? 'delete' : 'put' }),
+      query: ({ id, saved }) => ({
+        url: '/jobs/' + id + '/save',
+        method: saved ? 'delete' : 'put',
+      }),
       invalidatesTags: ['Saved'],
     }),
     applications: build.query({ query: () => '/applications/my', providesTags: ['Applications'] }),

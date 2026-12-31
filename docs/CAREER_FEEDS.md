@@ -1,6 +1,6 @@
 # Career feeds and deployment
 
-The board combines jobs posted by WorkFlow recruiters with India openings from four company career pages. The importer uses their public posting APIs. There is no scraped login session, startup seed or fallback catalog.
+The board combines jobs posted by WorkFlow recruiters with India openings from [55 company career pages](../backend/careers/boards.json). The importer uses their public posting APIs. There is no scraped login session, startup seed or fallback catalog.
 
 | Provider | Live input | Destination |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Open [the job board](http://localhost:5000/find-jobs) or [Pune jobs](http://loca
 ## Import and maintenance
 
 - The API runs a scheduler by default. It checks for due work every five minutes. CAREER_SYNC_MINUTES defaults to 60 and is bounded to 30–360. Use CAREER_SYNC=off to schedule separately. Run `npm run sync:jobs` from backend for a one-off import using the configured MongoDB. It respects active leases and Jooble's configured interval.
-- CAREER_BOARDS optionally limits the configured boards by comma-separated slug, such as `nice,opengov`. To add an employer, edit the reviewed allowlist in backend/careers/feeds.js, verify the feed and URL pattern, then run the live tests. A browser cannot select an upstream URL.
+- CAREER_BOARDS optionally limits the configured boards by comma-separated slug, such as `nice,opengov`. To add an employer, edit the reviewed allowlist in backend/careers/boards.json, verify the feed and URL pattern, then run the live tests. A browser cannot select an upstream URL.
 - JOOBLE_IN_KEY enables a separate search on the server. JOOBLE_LOCATION defaults to Pune and JOOBLE_KEYWORDS defaults to software engineer. Only the first page is requested. Validate your India account, quota, links and redistribution terms before enabling it. Never expose this key in Vite variables or log outbound URLs.
 - Each company has an independent MongoDB lease. A unique provider, board and posting ID keeps imports idempotent and preserves bookmarks. Similar roles at different sources are not merged by title. Missing postings close after two complete snapshots. Failed and incomplete responses never close jobs by omission. An expired deadline or 24 hours without confirmation hides a listing from discovery. A returning job reuses its original ID.
 - Jobs display an excerpt as text. A skill mention is not a hiring requirement. The system never invents salaries, dates or seniority. The date filter excludes rows with no published date. External Apply opens the provider's URL. WorkFlow neither transfers applicant details nor infers a successful submission.
@@ -47,4 +47,4 @@ The live test reads the database-backed API, checks unique jobs, paging, Pune fi
 
 ## Netlify deploy preview
 
-Pull requests use VITE_PUBLIC_BOARD=true. The read-only function at /.netlify/functions/careers fetches the same four public feeds on demand and caches responses for five minutes. It reports partial outages and returns HTTP 503 when no board responds. It has no database, accounts, Jooble, or submission workflow. Preview IDs are scoped to this mode. Run the live check with PUBLIC_BOARD=true and LIVE_SITE set to the preview origin. Production Netlify builds still need a functioning API at VITE_API_URL unless explicitly configured as a public-only board.
+Pull requests use VITE_PUBLIC_BOARD=true. The read-only function at /.netlify/functions/careers fetches the same public feeds with a five-minute cache. The Netlify build populates netlify/preload.json from the APIs in the disposable build checkout. Keep the empty object in Git. Failed boards may reuse listings checked in the last hour, with a visible delay notice. Successful empty feeds replace old listings immediately. The function returns HTTP 503 when all feeds fail without recent data. The preview has no accounts, Jooble or submission workflow. Alerts and manual tracking use local storage on the preview origin and disappear when browser data is cleared. Preview IDs are scoped to this mode. Run the live check with PUBLIC_BOARD=true and LIVE_SITE set to the preview origin. Production Netlify builds still need a functioning API at VITE_API_URL unless explicitly configured as a public-only board.

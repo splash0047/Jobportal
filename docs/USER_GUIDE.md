@@ -15,3 +15,11 @@
 4. **Listings** shows total and pending applications per job. Closing removes a role from search and stops new applications. Review and chat remain available. Reopen the listing to resume intake.
 
 If an older PDF has no private download, upload a new one. An operator must separately restrict or remove old public assets.
+
+## Find early-career roles and follow searches
+
+Use **Freshers / 0 years**, **Internships**, or **1 year minimum** with the location and source filters. Check the quoted wording on the details page. A listing can have additional education, experience or work authorization requirements. Roles with unclear requirements remain in the main search.
+
+Run a search, then select **Follow search**. Open **Alerts** to see new matches, view the full search, mark matches read or remove a search. Alerts appear in the app on return and refresh every five minutes while active. They use the first import time in a signed-in account, and the set of previously seen postings in a preview. There is no email or push delivery.
+
+Use **Apply** to open the official application page. After submitting there, select **I applied** on the listing. Use **Applications** to change the stage or remove a record. WorkFlow cannot confirm external submissions or employer decisions. Preview records are local to this browser and site. Candidate account records sync through MongoDB.

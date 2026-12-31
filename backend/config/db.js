@@ -9,6 +9,7 @@ const connectDB = async () => {
       require('../models/User').init(),
       require('../models/Application').init(),
       require('../models/Job').init(),
+      require('../models/ExternalApplication').init(),
     ]);
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {

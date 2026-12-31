@@ -1,18 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, SlidersHorizontal, ArrowRight, ArrowUpDown, ChevronLeft } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  SlidersHorizontal,
+  ArrowRight,
+  ArrowUpDown,
+  ChevronLeft,
+} from 'lucide-react';
 import { portal } from '../../redux/portal';
 import { QueryState, Empty } from '../../components/UI';
 import JobCard from './Components/JobCard';
 import { publicBoard } from '../../services/publicBoard';
-import { types } from '../../services/format';
+import Orbit from '../../components/Orbit';
+import { Follow } from './CareerTools';
+import { types, levels } from '../../services/format';
 
 export default function Board({ user }) {
   const [params, set] = useSearchParams();
   const [show, setShow] = useState(false);
   const values = Object.fromEntries(params);
   const filters = Object.fromEntries(
-    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'source', 'after']
+    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'source', 'level', 'after']
       .filter((k) => values[k])
       .map((k) => [k, values[k]]),
   );
@@ -50,18 +59,21 @@ export default function Board({ user }) {
     update({ q: form.get('q').trim(), location: form.get('location').trim() });
   };
   const active =
-    selected.length + Number(!!filters.paid) + Number(!!filters.days) + Number(!!filters.source);
+    selected.length +
+    Number(!!filters.paid) +
+    Number(!!filters.days) +
+    Number(!!filters.source) +
+    Number(!!filters.level);
   return (
     <div className="wrap board">
       <section className="sky">
+        <Orbit data={data} />
         <h1>
-          Find your <em>next role.</em>
+          Find your next
+          <br />
+          <em>opportunity.</em>
         </h1>
-        <p>
-          {publicBoard
-            ? 'Browse openings in India and apply on the employer’s career site.'
-            : 'Search by title, company or skill. Track applications made here.'}
-        </p>
+        <p>Find jobs in India, follow searches and track applications.</p>
         <form
           role="search"
           className="search"
@@ -94,6 +106,17 @@ export default function Board({ user }) {
             Search jobs <ArrowRight />
           </button>
         </form>
+        <div className="quick">
+          {Object.entries(levels).map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={filters.level === key}
+              onClick={() => update({ level: filters.level === key ? '' : key })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
       <div className="board-grid">
         <aside className={'filters ' + (show ? 'open' : '')}>
@@ -102,10 +125,30 @@ export default function Board({ user }) {
               <SlidersHorizontal />
               Filters
             </h2>
-            <button className="text" disabled={!Object.keys(filters).length} onClick={() => set({})}>
+            <button
+              className="text"
+              disabled={!Object.keys(filters).length}
+              onClick={() => set({})}
+            >
               Clear all
             </button>
           </div>
+          <fieldset>
+            <legend>Early career</legend>
+            <select
+              aria-label="Early career"
+              value={filters.level || ''}
+              onChange={(e) => update({ level: e.target.value })}
+            >
+              <option value="">All experience levels</option>
+              {Object.entries(levels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <small>Based on the posting. Check the full requirements before applying.</small>
+          </fieldset>
           <fieldset>
             <legend>Source</legend>
             <select
@@ -176,6 +219,7 @@ export default function Board({ user }) {
         <section aria-label="Job listings">
           <div className="spread results-head">
             <h2>Open roles {data && <span className="count">{data.total}</span>}</h2>
+            <Follow user={user} filters={filters} />
             <div className="row">
               <button
                 className="mobile icon"
@@ -191,7 +235,9 @@ export default function Board({ user }) {
                 <select
                   aria-label="Sort jobs"
                   value={filters.sort || 'newest'}
-                  onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}
+                  onChange={(e) =>
+                    update({ sort: e.target.value === 'newest' ? '' : e.target.value })
+                  }
                 >
                   <option value="newest">Newest first</option>
                   <option value="oldest">Oldest first</option>
@@ -215,9 +261,19 @@ export default function Board({ user }) {
                 ))}
             </div>
           )}
+          {data?.delayed?.length > 0 && (
+            <p className="feed-note" role="status">
+              Refresh delayed for {data.delayed.length} employers. Showing openings checked within
+              the last hour.
+            </p>
+          )}
           {data?.unavailable?.length > 0 && (
             <p role="status" className="feed-note">
-              Some listings are temporarily unavailable from {data.unavailable.join(', ')}.
+              Some listings are temporarily unavailable from{' '}
+              {data.unavailable.length > 4
+                ? data.unavailable.length + ' employers'
+                : data.unavailable.join(', ')}
+              .
             </p>
           )}
           <QueryState query={result}>
@@ -251,7 +307,11 @@ export default function Board({ user }) {
                 title="No openings yet"
                 detail="New listings will appear here as employers publish them."
                 to={
-                  user?.role === 'candidate' ? '/profile' : user ? '/post-job' : '/signup?role=recruiter'
+                  user?.role === 'candidate'
+                    ? '/profile'
+                    : user
+                      ? '/post-job'
+                      : '/signup?role=recruiter'
                 }
                 label={user?.role === 'candidate' ? 'Prepare your profile' : 'Post a job'}
               />

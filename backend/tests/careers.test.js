@@ -73,10 +73,14 @@ test('errors and Jooble credentials stay out of logs and public feeds', async ()
     loadBoard(lever, { request: async () => new Response('', { status: 429 }) }),
     /429/,
   );
-  await assert.rejects(loadBoard(lever, { request: async () => new Response('<html>') }), /Invalid/);
+  await assert.rejects(
+    loadBoard(lever, { request: async () => new Response('<html>') }),
+    /Invalid/,
+  );
 });
 test('read-only preview rejects writes and reports failure without fallback data', async (t) => {
-  const { default: handler } = await import('../../frontend/job-portal/netlify/functions/careers.mjs');
+  const { default: handler } =
+    await import('../../frontend/job-portal/netlify/functions/careers.mjs');
   t.mock.method(global, 'fetch', async () => new Response('', { status: 503 }));
   assert.equal((await handler({ method: 'POST' })).status, 405);
   const failed = await handler({ method: 'GET' });
@@ -108,7 +112,11 @@ test(
     assert.equal((await Job.findOne({})).id, job.id);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const api = 'http://127.0.0.1:' + server.address().port + '/api';
-    const credentials = { email: 'candidate@example.org', password: randomUUID(), name: 'Candidate' };
+    const credentials = {
+      email: 'candidate@example.org',
+      password: randomUUID(),
+      name: 'Candidate',
+    };
     async function request(path, status, method = 'GET', token = '', body) {
       const r = await fetch(api + path, {
         method,
@@ -119,7 +127,10 @@ test(
       if (status !== 204) return r.json();
     }
     const { token } = await request('/auth/register', 201, 'POST', '', credentials);
-    const found = await request('/jobs?limit=1&source=Greenhouse&q=NICE&location=Pune&skill=SQL', 200);
+    const found = await request(
+      '/jobs?limit=1&source=Greenhouse&q=NICE&location=Pune&skill=SQL',
+      200,
+    );
     assert.equal(found.total, 1);
     assert.equal(found.items[0]._id, job.id);
     assert.equal((await request('/jobs?source=WorkFlow', 200)).length, 0);
@@ -127,6 +138,60 @@ test(
     await request('/jobs/' + job.id + '/save', 200, 'PUT', token);
     await request('/applications', 409, 'POST', token, { jobId: job.id });
     assert.equal(await Application.countDocuments(), 0);
+    const other = await request('/auth/register', 201, 'POST', '', {
+      ...credentials,
+      email: 'another@example.org',
+    });
+    const recruiter = await request('/auth/register', 201, 'POST', '', {
+      ...credentials,
+      email: 'recruiter@example.org',
+      role: 'recruiter',
+    });
+    await request('/career/alerts', 401);
+    await request('/career/tracker', 403, 'GET', recruiter.token);
+    await request('/career/alerts?level=bad', 400, 'POST', token);
+    await request('/jobs?level=unknown', 400);
+    const follow = '/career/alerts?q=NICE&level=fresher&location=Pune';
+    await request(follow, 201, 'POST', token);
+    await request(follow, 409, 'POST', token);
+    const alerts = () => request('/career/alerts', 200, 'GET', token);
+    assert.equal((await alerts())[0].count, 0);
+    const newRow = {
+      ...row,
+      id: 887,
+      absolute_url: 'https://job-boards.eu.greenhouse.io/nice/jobs/887',
+      first_published: '2024-01-01',
+      content: 'Freshers can apply.',
+    };
+    const snapshot = parseFeed(nice, { jobs: [row, newRow] });
+    await saveSnapshot(nice, snapshot);
+    const [alert] = await alerts();
+    assert.equal(alert.count, 1);
+    const fresh = await request('/jobs?level=fresher&limit=12', 200);
+    assert.equal(fresh.total, 1);
+    assert.equal(fresh.companies, 1);
+    assert.equal(fresh.items[0]._id, alert.matches[0]._id);
+    assert.deepEqual(await request('/career/alerts', 200, 'GET', other.token), []);
+    await request('/career/alerts/' + alert._id, 404, 'PATCH', other.token);
+    await request('/career/alerts/' + alert._id, 200, 'PATCH', token);
+    await saveSnapshot(nice, snapshot);
+    assert.equal((await alerts())[0].count, 0);
+    await request('/career/alerts/' + alert._id, 204, 'DELETE', token);
+    assert.deepEqual(await alerts(), []);
+    const path = '/career/tracker/' + job.id;
+    const tracked = () => request('/career/tracker', 200, 'GET', token);
+    assert.deepEqual(await tracked(), []);
+    await request(path, 200, 'PUT', token);
+    await request(path, 400, 'PATCH', token, { status: 'arbitrary' });
+    await request(path, 200, 'PATCH', token, { status: 'Interview' });
+    await request(path, 200, 'PUT', token);
+    await request(path, 404, 'PATCH', other.token, { status: 'Offer' });
+    await request(path, 204, 'DELETE', other.token);
+    const records = await tracked();
+    assert.equal(records.length, 1);
+    assert.equal(records[0].status, 'Interview');
+    assert.equal(await Application.countDocuments(), 0);
+    await Job.deleteOne({ _id: fresh.items[0]._id });
     const absent = { jobs: [], complete: true };
     await saveSnapshot(nice, absent);
     await saveSnapshot(nice, { ...absent, complete: false });
@@ -147,9 +212,78 @@ test(
     assert.equal((await request('/jobs', 200)).length, 0);
     assert((await request('/jobs/' + job.id, 200)).closedAt);
     await request('/jobs/' + job.id + '/save', 409, 'PUT', token);
+    await request(path, 409, 'PUT', token);
+    assert.equal((await tracked()).length, 1);
+    await request(path, 204, 'DELETE', token);
+    assert.deepEqual(await tracked(), []);
     await request('/auth/logout', 204, 'POST', token);
     await request('/auth/me', 401, 'GET', token);
     const login = await request('/auth/login', 200, 'POST', '', credentials);
     await request('/auth/me', 200, 'GET', login.token);
   },
 );
+
+test('employer registry is unique and restricted to supported boards', () => {
+  const boards = sources({});
+  assert(boards.length >= 50 && boards.length <= 100);
+  assert.equal(new Set(boards.map((b) => b.slug)).size, boards.length);
+  assert.equal(new Set(boards.map((b) => b.company)).size, boards.length);
+  for (const b of boards) assert.match(b.slug, /^[a-z0-9-]+$/i);
+});
+
+test('eligibility requires explicit evidence and respects minimum experience', () => {
+  const classify = require('../careers/eligibility');
+  const role = (description) => classify('Engineer', 'Full-time', description)?.level;
+  assert.equal(role('No prior experience required.'), 'fresher');
+  assert.equal(role('0–2 years of experience'), 'fresher');
+  assert.equal(role('1+ years of experience'), 'one');
+  assert.equal(role('Freshers not eligible'), undefined);
+  assert.equal(role('1.5 years of experience'), undefined);
+  assert.equal(role('Mentor new graduates in our team.'), undefined);
+  assert.equal(role('Freshers can apply. Minimum 3 years of experience.'), undefined);
+  assert.equal(role('Manage new graduate hires. 4 years of work experience'), undefined);
+  assert.equal(role('We were founded 1 year ago.'), undefined);
+  assert.equal(role('Work as part of a team.'), undefined);
+  assert.equal(classify('Research Intern', 'Internship', '').level, 'intern');
+  assert.equal(classify('Senior Engineer', 'Full-time', 'Fresh graduates'), undefined);
+  const job = parseFeed(lever, [
+    {
+      id: 'abc',
+      text: 'Engineer',
+      categories: { location: 'Pune' },
+      applyUrl: 'https://jobs.lever.co/zeta/abc/apply',
+      lists: [{ content: '<li>1-2 years of experience</li>' }],
+    },
+  ]).jobs[0];
+  assert.equal(job.eligibility.level, 'one');
+});
+
+test('preview cache only reuses recent openings on failure and respects successful removals', async (t) => {
+  const { default: handler } =
+    await import('../../frontend/job-portal/netlify/functions/careers.mjs?cache-test');
+  const start = Date.now();
+  let now = start,
+    response = 'ready';
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(global, 'fetch', async (url) => {
+    if (response === 'offline' || !url.includes('/boards/nice/'))
+      return new Response('', { status: 503 });
+    return Response.json({ jobs: response === 'ready' ? [row] : [] });
+  });
+  const read = () => handler({ method: 'GET' });
+  assert.equal((await (await read()).json()).jobs.length, 1);
+  now += 360000;
+  response = 'offline';
+  const delayed = await (await read()).json();
+  assert.equal(delayed.jobs.length, 1);
+  assert.deepEqual(delayed.delayed, ['NICE']);
+  now += 360000;
+  response = 'empty';
+  assert.equal((await (await read()).json()).jobs.length, 0);
+  now += 360000;
+  response = 'ready';
+  assert.equal((await (await read()).json()).jobs.length, 1);
+  now += 3600000;
+  response = 'offline';
+  assert.equal((await read()).status, 503);
+});

@@ -1,4 +1,5 @@
 const { uniqueSkills, coverage } = require('../utils/skills');
+const eligibility = require('../careers/eligibility');
 const Job = require('../models/Job');
 const User = require('../models/User');
 const mongoose = require('mongoose');
@@ -85,6 +86,7 @@ const createJob = async (req, res) => {
   const job = await Job.create({
     title,
     description,
+    eligibility: eligibility(title, type, description),
     skillsRequired: uniqueSkills(skillsRequired),
     location,
     salary,
@@ -98,15 +100,20 @@ const createJob = async (req, res) => {
 // @desc    Get all jobs
 // @route   GET /api/jobs
 // @access  Public
-const getJobs = async (req, res) => {
-  const { q, location, skill, days, paid, type, after, sort, limit, source } = req.query;
-  const literal = (value) => ({ $regex: value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' });
+async function jobFilter({ q, location, skill, days, paid, type, source, level }) {
+  const literal = (value) => ({
+    $regex: value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    $options: 'i',
+  });
   const filter = available();
   if (source === 'WorkFlow') filter.external = null;
   else if (source) filter['external.provider'] = source;
   if (q) {
     const term = literal(q);
-    const employers = await User.distinct('_id', { role: 'recruiter', 'companyProfile.name': term });
+    const employers = await User.distinct('_id', {
+      role: 'recruiter',
+      'companyProfile.name': term,
+    });
     filter.$or = [
       { title: term },
       { skillsRequired: term },
@@ -130,6 +137,14 @@ const getJobs = async (req, res) => {
     filter.$and.push({ $or: [{ external: null }, { 'external.publishedAt': { $ne: null } }] });
   }
 
+  if (level === 'intern') filter.$and.push({ type: 'Internship' });
+  else if (level) filter['eligibility.level'] = level;
+  return filter;
+}
+
+const getJobs = async (req, res) => {
+  const { after, sort, limit } = req.query;
+  const filter = await jobFilter(req.query);
   const direction = sort === 'oldest' ? 1 : -1;
   const pageSize = Number(limit || 25);
   const page = { ...filter };
@@ -148,7 +163,11 @@ const getJobs = async (req, res) => {
     .limit(pageSize + 1)
     .populate('recruiterId', 'name companyProfile.name');
   const paged = Boolean(limit || after);
-  const [jobs, total] = await Promise.all([query, paged && Job.countDocuments(filter)]);
+  const [jobs, total, companies] = await Promise.all([
+    query,
+    paged && Job.countDocuments(filter),
+    paged && Job.distinct('external.company', filter),
+  ]);
   const items = jobs.slice(0, pageSize);
   if (!paged) return res.json(items);
   const last = items.at(-1);
@@ -164,7 +183,15 @@ const getJobs = async (req, res) => {
       ),
     )
     .map((b) => b.company || b.provider);
-  res.json({ items, total, next, providers, unavailable, refreshing: !!req.app.locals.firstSync });
+  res.json({
+    items,
+    total,
+    companies: companies.length,
+    next,
+    providers,
+    unavailable,
+    refreshing: !!req.app.locals.firstSync,
+  });
 };
 
 const getMyJobs = async (req, res) => {
@@ -212,6 +239,7 @@ const setJobStatus = async (req, res) => {
 };
 
 module.exports = {
+  jobFilter,
   createJob,
   getJobs,
   getMyJobs,
