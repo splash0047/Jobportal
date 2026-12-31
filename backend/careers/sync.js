@@ -27,6 +27,8 @@ async function saveSnapshot(board, { jobs, complete }, now = new Date()) {
         update: {
           $set: {
             ...fields,
+            fingerprint: require('./quality').fingerprint(job) || null,
+            feeWarning: require('./quality').feeWarning(job.description),
             ...(reopened.has(external.key) ? { reopenedAt: now } : {}),
             eligibility: fields.eligibility || null,
             external: { ...external, expiresAt },

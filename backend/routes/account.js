@@ -177,6 +177,8 @@ router.get(
       Resume.find({ owner: id }).select('_id createdAt').lean(),
     ]);
     res.attachment('workflow.json').json({
+      reports: await require('../models/Community').Report.find({ owner: id }).lean(),
+      outcomes: await require('../models/Community').Outcome.find({ owner: id }).lean(),
       practice: await require('../models/Practice').find({ owner: id }).lean(),
       exportedAt: new Date(),
       name: u.name,
@@ -226,6 +228,9 @@ router.delete(
         await Job.deleteMany({ recruiterId: id }, opts);
       }
       await require('../models/Practice').deleteMany({ owner: id }, opts);
+      const { Report, Outcome } = require('../models/Community');
+      await Report.deleteMany({ owner: id }, opts);
+      await Outcome.deleteMany({ owner: id }, opts);
       await Message.deleteMany(messages(id), opts);
       await External.deleteMany({ candidate: id }, opts);
       await Application.deleteMany(related(id), opts);

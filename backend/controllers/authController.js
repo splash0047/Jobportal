@@ -8,6 +8,7 @@ const publicUser = (user) => ({
   email: user.email,
   role: user.role,
   verified: Boolean(user.verifiedAt),
+  moderator: require('../utils/moderator').moderator(user),
   mailAvailable: Boolean(require('../mail/delivery').provider()),
   preferences: user.preferences,
   profile: user.profile,

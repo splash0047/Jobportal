@@ -79,6 +79,11 @@ const jobSchema = mongoose.Schema(
       ),
       default: undefined,
     },
+    hiddenAt: Date,
+    feeWarning: Boolean,
+    fingerprint: String,
+    duplicateOf: mongoose.Schema.Types.ObjectId,
+    linkCheck: { status: String, checkedAt: Date, failures: Number },
     reopenedAt: Date,
     closedAt: { type: Date, default: null },
   },
@@ -94,6 +99,7 @@ jobSchema.index(
 jobSchema.index({ 'external.provider': 1, 'external.board': 1, closedAt: 1 });
 jobSchema.index({ closedAt: 1, createdAt: -1, _id: -1 });
 jobSchema.index({ firstSeenAt: -1 });
+jobSchema.index({ 'linkCheck.checkedAt': 1, _id: 1 });
 jobSchema.index({ 'drives.tag': 1, closedAt: 1 });
 jobSchema.index(
   {

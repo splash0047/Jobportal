@@ -1,3 +1,4 @@
+import { Community, Report } from '../Community';
 import Practice from './Practice';
 import { ResumeReview } from './ResumeReview';
 import { Fit } from './Fit';
@@ -140,6 +141,26 @@ export default function Details({ user }) {
               </div>
               <h1>{job.title}</h1>
               <Meta job={job} />
+              {job.feeWarning && (
+                <p className="error" role="alert">
+                  Payment language detected. Verify the employer independently and never pay to
+                  apply.
+                </p>
+              )}
+              {job.linkCheck?.checkedAt && (
+                <p>
+                  Application link ·{' '}
+                  {job.linkCheck.status === 'reachable'
+                    ? 'Page responded'
+                    : job.linkCheck.status === 'missing'
+                      ? 'Page may be unavailable'
+                      : 'Could not confirm'}{' '}
+                  · {new Date(job.linkCheck.checkedAt).toLocaleString()}
+                </p>
+              )}
+              {job.external?.deadline && (
+                <p>Apply before {new Date(job.external.deadline).toLocaleString()}</p>
+              )}
               {job.drives?.length > 0 && (
                 <p>Opportunity evidence · {job.drives.map((d) => d.evidence).join(' · ')}</p>
               )}
@@ -187,6 +208,9 @@ export default function Details({ user }) {
                   Company website ↗
                 </a>
               )}
+              {user?.role === 'candidate' && job.external && (
+                <Community key={job._id} job={job} user={user} />
+              )}
             </article>
             <aside className="panel pad stack">
               {job.external ? (
@@ -195,6 +219,7 @@ export default function Details({ user }) {
                 <Apply key={jobId} job={job} user={user} />
               )}
               {user?.role === 'candidate' && <Practice key={job._id} job={job} />}
+              {user && <Report key={job._id} job={job} />}
             </aside>
           </div>
         )}

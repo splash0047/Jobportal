@@ -155,6 +155,11 @@ export default function Security({ user }) {
   return (
     <section className="panel pad stack security">
       <h2>Account and privacy</h2>
+      {user.moderator && (
+        <Link className="text" to="/moderation">
+          Moderation and health
+        </Link>
+      )}
       <p>
         {user.email} · {user.verified ? 'Verified' : 'Unverified'}
       </p>

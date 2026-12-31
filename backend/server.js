@@ -121,10 +121,13 @@ app.get('/api/ready', async (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({
     ready,
+    release: 'career-intelligence-1',
+    pushConfigured: Boolean(process.env.WORKFLOW_WEB_PUSH),
     emailConfigured: !!require('./mail/delivery').provider(),
     resume: process.env.RESUME_UPLOADS || 'cloudinary',
   });
 });
+app.use('/api/community', require('./routes/community').router);
 app.use('/api/account', require('./routes/account'));
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/email', require('./routes/emailRoutes'));
@@ -156,6 +159,14 @@ app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large')
     return res.status(413).json({ message: 'Request too large' });
   if (error.code === 11000) return res.status(409).json({ message: 'Record already exists' });
+  if (mongoose.connection.readyState === 1)
+    require('./models/Community')
+      .Incident.create({
+        kind: 'request',
+        route: req.method + ' ' + (req.route?.path || 'api'),
+        requestId: res.get('X-Request-Id'),
+      })
+      .catch(() => {});
   console.error('Request failed:', req.method, req.route?.path, error.name, error.code);
   res.status(500).json({ message: 'Internal server error' });
 });

@@ -206,11 +206,26 @@ test(
     const exported = await api('/account/export', 'GET', c);
     assert.equal(exported.email, candidate.email);
     assert(!/password|codeHash|sessionVersion|publicId|stop":/.test(JSON.stringify(exported)));
+    process.env.WORKFLOW_MODERATOR_SHA256 = require('node:crypto')
+      .createHash('sha256')
+      .update(owner.email)
+      .digest('hex');
+    await api('/community/ops', 'GET', r, undefined, 403);
+    await api('/community/reports/' + job._id, 'POST', c, { reason: 'Expired opening' }, 201);
     await api('/account/verify', 'POST', r, {});
     const verify = messages.at(-1).text.match(/\d{8}/)[0];
     await api('/account/confirm', 'POST', r, { code: verify });
     await api('/account/confirm', 'POST', r, { code: verify }, 400);
     assert((await api('/auth/me', 'GET', r)).verified);
+    await api('/community/ops', 'GET', c, undefined, 403);
+    const ops = await api('/community/ops', 'GET', r);
+    assert.equal(ops.reports.length, 1);
+    assert(!ops.reports[0].owner);
+    await api('/community/reports/' + ops.reports[0]._id, 'PATCH', r, { action: 'hide' });
+    await api('/jobs/' + job._id, 'GET', '', undefined, 404);
+    assert.equal((await api('/jobs?limit=12')).total, 1);
+    await api('/community/restore/' + job._id, 'PATCH', r, {}, 204);
+    await api('/jobs/' + job._id);
     const fresh = randomUUID(),
       email = candidate.email;
     const known = await api('/account/forgot', 'POST', '', { email }, 202);

@@ -21,7 +21,7 @@ router.get(
   validate,
   handle(async (req, res) => {
     const job = await Job.findById(req.params.id).lean();
-    if (!job) return res.status(404).json({ message: 'Listing unavailable.' });
+    if (!job || job.hiddenAt) return res.status(404).json({ message: 'Listing unavailable.' });
     res.json(
       require('../careers/fit').evaluate(job, req.user.preferences, req.user.profile?.skills),
     );
@@ -122,6 +122,8 @@ router.put(
     const job = await Job.exists({
       _id: req.params.id,
       closedAt: null,
+      hiddenAt: null,
+      'linkCheck.failures': { $not: { $gte: 2 } },
       'external.expiresAt': { $gt: new Date() },
     });
     if (!job) return res.status(409).json({ message: 'This external opening is unavailable.' });

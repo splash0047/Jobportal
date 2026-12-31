@@ -31,6 +31,7 @@ export const portal = createApi({
   },
   tagTypes: [
     'Practice',
+    'Community',
     'Jobs',
     'Saved',
     'Applications',
@@ -44,6 +45,16 @@ export const portal = createApi({
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    ops: build.query({ query: () => '/community/ops', providesTags: ['Community'] }),
+    outcomes: build.query({
+      query: (id) => '/community/outcomes/' + id,
+      providesTags: ['Community'],
+    }),
+    community: build.mutation({
+      query: ({ method, path, data }) => ({ url: '/community/' + path, method, data }),
+      invalidatesTags: (_r, _e, arg) =>
+        arg.method === 'patch' ? ['Community', 'Jobs'] : ['Community'],
+    }),
     practice: build.query({ query: (id) => '/career/practice/' + id, providesTags: ['Practice'] }),
     setPractice: build.mutation({
       query: ({ id, completed }) => ({

@@ -8,6 +8,7 @@ import Header from './components/Header';
 import { QueryState } from './components/UI';
 import Board from './pages/Jobseeker/JobSeekerDashboard';
 
+const Operations = lazy(() => import('./pages/Community').then((m) => ({ default: m.Operations })));
 const Insights = lazy(() => import('./pages/Jobseeker/Insights'));
 const Alerts = lazy(() =>
   import('./pages/Jobseeker/CareerTools').then((m) => ({ default: m.Alerts })),
@@ -60,6 +61,7 @@ function Portal() {
             }
           >
             <Routes>
+              {user?.moderator && <Route path="/moderation" element={<Operations />} />}
               {!publicBoard && <Route path="/recover" element={<Recovery />} />}
               {!publicBoard && <Route path="/unsubscribe" element={<Unsubscribe />} />}
               {['/', '/find-jobs'].map((path) => (

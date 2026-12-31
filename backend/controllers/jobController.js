@@ -8,6 +8,9 @@ const Application = require('../models/Application');
 
 const available = () => ({
   closedAt: null,
+  hiddenAt: null,
+  duplicateOf: null,
+  'linkCheck.failures': { $not: { $gte: 2 } },
   $and: [{ $or: [{ external: null }, { 'external.expiresAt': { $gt: new Date() } }] }],
 });
 function present(job) {
@@ -31,7 +34,11 @@ const getSavedJobs = async (req, res) => {
     select: '-applicants',
     populate: { path: 'recruiterId', select: 'name companyProfile' },
   });
-  res.json((user?.savedJobs || []).filter(Boolean).map(present));
+  res.json(
+    (user?.savedJobs || [])
+      .filter((j) => j && !j.hiddenAt && !(j.linkCheck?.failures >= 2))
+      .map(present),
+  );
 };
 
 const saveJob = async (req, res) => {
@@ -40,7 +47,8 @@ const saveJob = async (req, res) => {
   const job = await Job.findById(req.params.id)
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
-  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (!job || job.hiddenAt || job.linkCheck?.failures >= 2)
+    return res.status(404).json({ message: 'Job not found' });
   if (present(job).closedAt) return res.status(409).json({ message: 'This job is closed' });
   await User.updateOne({ _id: req.user._id }, { $addToSet: { savedJobs: job._id } });
   res.json(job);
@@ -59,7 +67,7 @@ const unsaveJob = async (req, res) => {
 const getRecommendedJobs = async (req, res) => {
   const skills = req.user.profile?.skills || [];
   if (!skills.length) return res.json([]);
-  const jobs = await Job.find({ closedAt: null, external: null })
+  const jobs = await Job.find({ closedAt: null, hiddenAt: null, external: null })
     .select('-applicants')
     .sort({ createdAt: -1, _id: -1 })
     .limit(250)
@@ -86,6 +94,7 @@ const createJob = async (req, res) => {
   const job = await Job.create({
     title,
     description,
+    feeWarning: require('../careers/quality').feeWarning(description),
     drives: require('../careers/drives')(title, type, description),
     criteria: require('../careers/fit').extract(description),
     eligibility: eligibility(title, type, description),
@@ -256,7 +265,8 @@ const getJobById = async (req, res) => {
   const job = await Job.findById(req.params.id)
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
-  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (!job || job.hiddenAt || job.linkCheck?.failures >= 2)
+    return res.status(404).json({ message: 'Job not found' });
   res.json(present(job));
 };
 
