@@ -4,7 +4,7 @@ import { ArrowUpRight, Bookmark, MapPin, BriefcaseBusiness, Banknote, Clock3 } f
 import toast from 'react-hot-toast';
 import { portal } from '../../../redux/portal';
 import { TrackButton } from '../CareerTools';
-import { company, age, date, levels } from '../../../services/format';
+import { company, age, date, levels, drives } from '../../../services/format';
 import { Status } from '../../../components/UI';
 
 export function BookmarkButton({ job, user }) {
@@ -76,6 +76,24 @@ export function Meta({ job }) {
       {job.eligibility && job.eligibility.level !== 'intern' && (
         <span className="tag known">{levels[job.eligibility.level]}</span>
       )}
+      {job.criteria
+        ?.filter((c) => c.key === 'year')
+        .map((c) => (
+          <span key={c.key} className="tag known" title={c.evidence}>
+            {c.values.join(' / ')} batch
+          </span>
+        ))}
+      {job.drives
+        ?.filter(
+          (d) =>
+            d.tag === 'offcampus' ||
+            (d.tag === 'drive' && !job.drives.some((t) => t.tag === 'offcampus')),
+        )
+        .map((d) => (
+          <span key={d.tag} className="tag known" title={d.evidence}>
+            {drives[d.tag]}
+          </span>
+        ))}
       {job.salary && (
         <span>
           <Banknote />
@@ -105,9 +123,11 @@ export function ExternalApply({ job, compact = false }) {
     >
       {compact
         ? 'Apply'
-        : source.provider === 'Jooble'
-          ? 'View on Jooble'
-          : 'Apply at ' + source.company}
+        : source.provider === 'Unstop'
+          ? 'Apply on Unstop'
+          : source.provider === 'Jooble'
+            ? 'View on Jooble'
+            : 'Apply at ' + source.company}
       <ArrowUpRight />
     </a>
   );

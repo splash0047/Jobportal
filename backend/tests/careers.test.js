@@ -172,12 +172,38 @@ test(
     assert.equal(fresh.companies, 1);
     assert.equal(fresh.items[0]._id, alert.matches[0]._id);
     assert.deepEqual(await request('/career/alerts', 200, 'GET', other.token), []);
-    await request('/career/alerts/' + alert._id, 404, 'PATCH', other.token);
-    await request('/career/alerts/' + alert._id, 200, 'PATCH', token);
+    await request('/career/alerts/' + alert._id, 404, 'PATCH', other.token, {
+      through: alert.through,
+    });
+    await request('/career/alerts/' + alert._id, 200, 'PATCH', token, { through: alert.through });
     await saveSnapshot(nice, snapshot);
     assert.equal((await alerts())[0].count, 0);
     await request('/career/alerts/' + alert._id, 204, 'DELETE', token);
     assert.deepEqual(await alerts(), []);
+    // The listing predates the follow. Only its reopening should be unread.
+    await request('/career/alerts?time=reopened', 201, 'POST', token);
+    const [before] = await alerts();
+    assert.equal(before.count, 0);
+    const reopen = new Date();
+    await Job.updateOne({ _id: job._id }, { $set: { reopenedAt: reopen } });
+    const mark = (through, status = 200) =>
+      request('/career/alerts/' + before._id, status, 'PATCH', token, { through });
+    await mark('invalid', 400);
+    await mark(before.through);
+    const [after] = await alerts();
+    assert.equal(after.count, 1);
+    assert.equal(after.matches[0]._id, job.id);
+    const { matches } = require('../mail/digest');
+    const since = new Date(Date.now() - 86400000);
+    const user = {
+      alerts: [{ search: 'time=reopened', followedAt: new Date(before.through) }],
+      digest: { since },
+    };
+    assert.equal((await matches(user, new Date()))[0]._id.toString(), job.id);
+    await mark(after.through);
+    await mark(before.through);
+    assert.equal((await alerts())[0].count, 0);
+    await request('/career/alerts/' + before._id, 204, 'DELETE', token);
     const path = '/career/tracker/' + job.id;
     const tracked = () => request('/career/tracker', 200, 'GET', token);
     assert.deepEqual(await tracked(), []);
@@ -237,6 +263,9 @@ test('eligibility requires explicit evidence and respects minimum experience', (
   assert.equal(role('No prior experience required.'), 'fresher');
   assert.equal(role('0–2 years of experience'), 'fresher');
   assert.equal(role('1+ years of experience'), 'one');
+  for (const bound of ['Up to', 'Maximum', 'At most', 'Less than', 'Under', 'No more than'])
+    assert.equal(role(bound + ' 1 year of experience'), undefined, bound);
+  assert.equal(role('Freshers can apply. Up to 1 year of experience.'), 'fresher');
   assert.equal(role('Freshers not eligible'), undefined);
   assert.equal(role('1.5 years of experience'), undefined);
   assert.equal(role('Mentor new graduates in our team.'), undefined);
@@ -286,4 +315,15 @@ test('preview cache only reuses recent openings on failure and respects successf
   now += 3600000;
   response = 'offline';
   assert.equal((await read()).status, 503);
+});
+
+test('hourly alerts intersect saved search time with the unread interval', async () => {
+  const until = new Date('2027-01-02T12:00:00Z');
+  const window = require('../careers/alertWindow');
+  for (const age of [120, 15]) {
+    const since = new Date(+until - age * 60000);
+    const { filter } = await window('time=hour', since, until);
+    assert.equal(+filter.firstSeenAt.$gt, +until - Math.min(age, 60) * 60000);
+    assert.equal(+filter.firstSeenAt.$lte, +until);
+  }
 });

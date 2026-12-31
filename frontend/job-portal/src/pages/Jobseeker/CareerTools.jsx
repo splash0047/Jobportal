@@ -100,7 +100,7 @@ export function Alerts() {
       <QueryState query={query}>
         <div className="stack">
           {query.data?.length ? (
-            query.data.map(({ _id, filters, count, matches, partial }) => {
+            query.data.map(({ _id, filters, count, matches, partial, through }) => {
               const label =
                 [
                   filters.q,
@@ -141,7 +141,10 @@ export function Alerts() {
                         className="text"
                         disabled={state.isLoading}
                         onClick={() =>
-                          change(mutate({ id: _id, method: 'patch' }), 'Matches marked as read')
+                          change(
+                            mutate({ id: _id, method: 'patch', through }),
+                            'Matches marked as read',
+                          )
                         }
                       >
                         <Check />

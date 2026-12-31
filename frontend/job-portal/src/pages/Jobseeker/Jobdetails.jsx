@@ -23,9 +23,11 @@ function CareerSite({ job, user }) {
         {unavailable
           ? 'This listing closed or could no longer be confirmed.'
           : 'Complete your application on ' +
-            (e.provider === 'Jooble'
-              ? 'the provider’s site.'
-              : e.company + '’s ' + e.provider + ' page.')}
+            (e.provider === 'Amazon'
+              ? 'Amazon Jobs.'
+              : e.provider === 'Jooble'
+                ? 'the provider’s site.'
+                : e.company + '’s ' + e.provider + ' page.')}
       </p>
       <ExternalApply job={job} />
       <p>

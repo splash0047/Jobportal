@@ -1,6 +1,7 @@
 // Shared by the MongoDB importer and the read-only Netlify preview.
 // Only operators choose boards. A request can never supply an upstream URL.
 
+const early = require('./earlyCareers');
 const eligibility = require('./eligibility');
 const boards = require('./boards.json');
 
@@ -16,6 +17,10 @@ function sources(env = process.env) {
 
 function requestFor({ provider, slug }, env) {
   switch (provider) {
+    case 'Amazon':
+      return [
+        'https://www.amazon.jobs/en/search.json?base_query=intern&country=IND&result_limit=100',
+      ];
     case 'Greenhouse':
       return ['https://boards-api.greenhouse.io/v1/boards/' + slug + '/jobs?content=true'];
     case 'Lever':
@@ -43,6 +48,8 @@ function requestFor({ provider, slug }, env) {
 }
 
 const hosts = {
+  Amazon: ['www.amazon.jobs'],
+  Unstop: ['unstop.com'],
   Greenhouse: [
     'boards.greenhouse.io',
     'boards.eu.greenhouse.io',
@@ -79,6 +86,12 @@ function applicationUrl(board, id, raw) {
     if (path !== root + id + '/application') return null;
   } else if (provider === 'Lever') {
     if (path !== root + id + '/apply') return null;
+  } else if (provider === 'Amazon') {
+    const match = /^\/en\/jobs\/(\d+)\/[a-z0-9-]+$/i.exec(path);
+    if (!match || match[1] !== id) return null;
+  } else if (provider === 'Unstop') {
+    const match = /^\/(?:jobs|internships)\/[a-z0-9-]+-(\d+)$/i.exec(path);
+    if (!match || match[1] !== id) return null;
   } else if (provider === 'Jooble') {
     if (!/^\/(?:jdp|desc)\/-?\d+$/.test(path)) return null;
     return url.href;
@@ -182,12 +195,15 @@ const terms = tech.map((skill) => [
 function normalize(board, row, now) {
   const { provider, slug } = board;
   if (!row || typeof row !== 'object') throw new Error('Malformed posting');
+  if (provider === 'Amazon') row = early.amazon(row);
+  if (provider === 'Unstop') row = early.unstop(row, now);
+  if (!row) return null;
   if (provider === 'Ashby' && row.isListed === false) return null;
   if (provider === 'Ashby' && row.isListed !== true) throw new Error('Missing listing visibility');
   const id = String(row.id ?? '');
   const title = plain(row.title || row.text);
   const location = plain(row.categories?.location || row.location?.name || row.location);
-  const company = board.company || plain(row.company);
+  const company = provider === 'Unstop' ? plain(row.company) : board.company || plain(row.company);
   if (!/^[a-z0-9_-]{1,100}$/i.test(id) || !title || !location || !company)
     throw new Error('Missing posting identity');
   if (provider !== 'Jooble' && !inIndia(row, location)) return null;
@@ -212,13 +228,23 @@ function normalize(board, row, now) {
     .map(([skill]) => skill);
   const key = [provider, slug, id].join(':');
   const remote = row.workplaceType;
+  const drives = require('./drives')(title, type, text);
+  const criteria = require('./fit').extract(title + '\n' + text);
+  const level = eligibility(
+    title,
+    type,
+    text,
+    provider === 'Unstop' ? row.fresherEvidence : undefined,
+  );
+  if (board.earlyOnly && !level && !drives.length && !criteria.some((c) => c.key === 'year'))
+    return null;
   return {
     title,
     location,
     type,
-    drives: require('./drives')(title, type, text),
-    criteria: require('./fit').extract(text),
-    eligibility: eligibility(title, type, text),
+    drives,
+    criteria,
+    eligibility: level,
     salary: plain(row.salary),
     skillsRequired: [],
     description: excerpt(text) || 'See the employer’s posting for details.',
@@ -241,7 +267,8 @@ function normalize(board, row, now) {
 }
 
 function parseFeed(board, body, now = new Date()) {
-  const rows = board.provider === 'Lever' ? body : body?.jobs;
+  const rows =
+    board.provider === 'Unstop' ? body?.data?.data : board.provider === 'Lever' ? body : body?.jobs;
   if (!Array.isArray(rows) || rows.length > 5000) throw new Error('Invalid job feed');
   if (
     board.provider === 'Greenhouse' &&
@@ -250,7 +277,7 @@ function parseFeed(board, body, now = new Date()) {
   )
     throw new Error('Incomplete Greenhouse feed');
   const jobs = new Map();
-  let rejected = 0;
+  let rejected = board.provider === 'Unstop' ? body.missing || 0 : 0;
   for (const row of rows) {
     try {
       const job = normalize(board, row, now);
@@ -260,18 +287,31 @@ function parseFeed(board, body, now = new Date()) {
     }
   }
   if (rejected && !jobs.size) throw new Error('No valid postings in response');
-  return { jobs: [...jobs.values()], rejected, complete: !rejected && board.provider !== 'Jooble' };
+  return {
+    jobs: [...jobs.values()],
+    rejected,
+    complete: !rejected && !['Jooble', 'Unstop', 'Amazon'].includes(board.provider),
+  };
 }
 
 async function loadBoard(board, { env = process.env, request = fetch, timeout = 15000 } = {}) {
-  const [url, options] = requestFor(board, env);
+  const signal = AbortSignal.timeout(timeout);
+  const read = (url, options) => readFeed(url, options, request, signal);
+  const data =
+    board.provider === 'Unstop'
+      ? await early.unstopSearch(read)
+      : await read(...requestFor(board, env));
+  return parseFeed(board, data);
+}
+
+async function readFeed(url, options, request, signal) {
   // Never log upstream exceptions. The Jooble key is part of its URL.
   let response;
   try {
     response = await request(url, {
       ...options,
       redirect: 'error',
-      signal: AbortSignal.timeout(timeout),
+      signal,
     });
   } catch {
     throw new Error('Feed connection failed');
@@ -290,7 +330,7 @@ async function loadBoard(board, { env = process.env, request = fetch, timeout = 
   } catch {
     throw new Error('Invalid or oversized feed');
   }
-  return parseFeed(board, data);
+  return data;
 }
 
 module.exports = { sources, loadBoard, parseFeed, applicationUrl };

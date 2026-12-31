@@ -53,5 +53,8 @@
   {"provider": "Greenhouse", "slug": "connectwise", "company": "ConnectWise"},
   {"provider": "Greenhouse", "slug": "alphagrepsecurities", "company": "AlphaGrep"},
   {"provider": "Greenhouse", "slug": "onetrust", "company": "OneTrust"},
-  {"provider": "Lever", "slug": "jumpcloud", "company": "JumpCloud"}
+  {"provider": "Lever", "slug": "jumpcloud", "company": "JumpCloud"},
+  {"provider": "Greenhouse", "slug": "instawork", "company": "Instawork", "earlyOnly": true},
+  {"provider": "Amazon", "slug": "amazon-india", "company": "Amazon"},
+  {"provider": "Unstop", "slug": "india-students", "company": "Unstop India", "earlyOnly": true}
 ]

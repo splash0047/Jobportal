@@ -66,6 +66,7 @@ function localCareer({ url, method = 'get', params = {}, data }, jobs, partial) 
           return {
             _id,
             filters,
+            through: fresh.map((j) => j._id),
             count: fresh.length,
             matches: fresh.slice(0, 5),
             partial: partial || incomplete,
@@ -91,7 +92,7 @@ function localCareer({ url, method = 'get', params = {}, data }, jobs, partial) 
     }
     if (!current) fail('Alert unavailable.');
     if (!partial) current.incomplete = false;
-    current.seen = [...new Set([...current.seen, ...jobs.map((j) => j._id)])].slice(-10000);
+    current.seen = [...new Set([...current.seen, ...data.through])].slice(-10000);
     return save(records);
   }
   if (method === 'get')

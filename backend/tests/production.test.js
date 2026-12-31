@@ -161,7 +161,7 @@ test(
     await api('/chat/' + candidate._id, 'POST', r, { message: 'Interview tomorrow?' }, 201);
     assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');
     const [alert] = await api('/career/alerts', 'GET', c);
-    await api('/career/alerts/' + alert._id, 'PATCH', c, {});
+    await api('/career/alerts/' + alert._id, 'PATCH', c, { through: alert.through });
     await api('/career/practice/' + job._id, 'PUT', c, { completed: ['research', 'technical'] });
     assert.equal((await api('/career/practice/' + job._id, 'GET', c)).completed.length, 2);
     await api('/career/practice/' + job._id, 'GET', r, undefined, 403);

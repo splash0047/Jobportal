@@ -9,8 +9,9 @@ module.exports = function drives(title, type, description = '') {
   for (const [tag, re] of [
     [
       'drive',
-      /\b(off[- ]campus|(?:hiring|recruitment|placement) drives?|mass hiring|pooled campus)\b/i,
+      /\b(off[- ]?campus(?: (?:hiring|recruitment|placement))?(?: drives?)?|(?:hiring|recruitment|placement|online) drives?|mass hiring|pooled campus)\b/i,
     ],
+    ['offcampus', /\boff[- ]?campus(?: (?:hiring|recruitment|placement))?(?: drives?)?\b/i],
     ['walkin', /\bwalk[- ]?in (?:interviews?|drives?|recruitment)\b/i],
     [
       'assessment',
@@ -30,15 +31,37 @@ module.exports = function drives(title, type, description = '') {
         .slice(Math.max(0, match.index - 115), match.index)
         .split(/[.!?;\n]/)
         .at(-1);
-      if (/\b(?:no|without|not a|not eligible for|does not (?:offer|include))\s*$/i.test(prefix))
+      if (
+        /\b(?:no|without|not(?: an?)?|not eligible for|does not (?:offer|include))\s*$/i.test(
+          prefix,
+        )
+      )
         continue;
-      if (['drive', 'walkin', 'assessment'].includes(tag) && match.index > title.length) {
+      const after = text.slice(match.index + match[0].length, match.index + match[0].length + 70);
+      if (
+        ['offcampus', 'drive'].includes(tag) &&
+        (/\b(?:on[- ]campus only|campus applicants only)\b/i.test(text) ||
+          /^\s+(?:(?:is|are)\s+)?(?:closed|cancelled|canceled|not open)\b/i.test(after))
+      )
+        continue;
+      if (
+        tag === 'ppo' &&
+        (/\b(?:no|without|not|never)\s+(?:\w+\s+){0,4}$/i.test(prefix) ||
+          /^\s*[:–-]?\s*(?:(?:is|are|will|can|may|does)\s+)?(?:not\b|no\b|unavailable\b|won't\b|isn't\b|cannot\b)/i.test(
+            after,
+          ))
+      )
+        continue;
+      if (
+        ['drive', 'offcampus', 'walkin', 'assessment'].includes(tag) &&
+        match.index > title.length
+      ) {
         const invitation =
           /\b(?:attend|join|register for|apply (?:for|through)|invited to|participate in)\s+(?:(?:our|the|this|a|an|upcoming|open)\s+)*$/i.test(
             prefix,
           );
         const duty =
-          /\b(?:support|assist|organis|organiz|conduct|coordinat|facilitat|manag|plan|execut|arrang|host|lead|oversee|run|handl)\w*\b/i.test(
+          /\b(?:support|help|assist|organis|organiz|conduct|coordinat|facilitat|manag|plan|execut|arrang|host|lead|oversee|run|handl)\w*\b/i.test(
             prefix,
           );
         if (!invitation && (recruiting || duty)) continue;
