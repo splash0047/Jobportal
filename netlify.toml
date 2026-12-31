@@ -1,5 +1,6 @@
 [build]
   base = "frontend/job-portal"
+  ignore = "sh netlify/ignore.sh"
   publish = "dist"
   command = "npm ci --prefix ../../backend --omit=dev --ignore-scripts && npm run build && node netlify/prepare.mjs"
 
