@@ -54,7 +54,14 @@ async function run() {
   server.listen(5000);
   web = site.listen(5173);
   // These fixtures only exist in the isolated test database.
-  const companies = ['Orbit Labs', 'Meridian', 'Northwind', 'Paperplane', 'Pine Studio', 'Westline'];
+  const companies = [
+    'Orbit Labs',
+    'Meridian',
+    'Northwind',
+    'Paperplane',
+    'Pine Studio',
+    'Westline',
+  ];
   const titles = [
     'Frontend Engineer',
     'Product Designer',
@@ -144,7 +151,11 @@ async function run() {
   await wait(c, 'Profile saved');
   await c
     .locator('input[type=file]')
-    .setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n') });
+    .setInputFiles({
+      name: 'test.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n'),
+    });
   await click(c, 'Upload résumé');
   await wait(c, 'View current PDF');
   const cookies = await c.context().cookies();
@@ -203,10 +214,62 @@ async function run() {
   await wait(c, 'Closed');
   await click(c, 'Remove from saved jobs · Frontend Engineer');
   await wait(c, 'Nothing saved yet');
+  await click(c, 'Light theme');
+  await c.reload();
   await click(c, 'Dark theme');
   await c.goto(url);
   await wait(c, 'Network Engineer');
   await snap(c, 'dark');
+  await c.setViewportSize({ width: 1280, height: 880 });
+  await click(c, 'Freshers / 0 years');
+  await wait(c, 'No matching roles');
+  await click(c, 'Follow search');
+  await wait(c, 'Following search');
+  // This fixture exists only in the isolated browser test database.
+  const { saveSnapshot } = require('../careers/sync');
+  const { parseFeed, sources } = require('../careers/feeds');
+  const board = sources({})[1];
+  await saveSnapshot(
+    board,
+    parseFeed(board, {
+      jobs: [
+        {
+          id: 12345,
+          title: 'Graduate Engineer Trainee',
+          location: { name: 'Pune, India' },
+          absolute_url: 'https://job-boards.eu.greenhouse.io/nice/jobs/12345',
+          content: 'Freshers can apply.',
+        },
+      ],
+    }),
+  );
+  await c.goto(url + '/alerts');
+  await wait(c, '1 new');
+  await snap(c, 'alerts');
+  await click(c, 'Mark all read');
+  await wait(c, '0 new');
+  await link(c, 'View search');
+  await wait(c, 'Graduate Engineer Trainee');
+  await link(c, 'Graduate Engineer Trainee');
+  assert.equal(
+    await c.locator('a[target="_blank"]').getAttribute('href'),
+    'https://job-boards.eu.greenhouse.io/nice/jobs/12345',
+  );
+  await click(c, 'I applied');
+  await link(c, 'In tracker');
+  await c.getByLabel('Status for Graduate Engineer Trainee').selectOption('Interview');
+  await wait(c, 'Status updated');
+  await c.reload();
+  const stage = c.getByLabel('Status for Graduate Engineer Trainee');
+  await stage.waitFor();
+  assert.equal(await stage.inputValue(), 'Interview');
+  await c.setViewportSize({ width: 320, height: 780 });
+  await snap(c, 'external tracker');
+  await click(c, 'Remove from tracker');
+  await wait(c, 'No external applications yet');
+  await c.goto(url + '/alerts');
+  await click(c, 'Remove alert');
+  await wait(c, 'Follow your first search');
   await click(c, 'Sign out');
   await wait(c, 'Sign in');
   assert.ok(!(await c.context().cookies()).some((cookie) => cookie.name === 'workflow_session'));

@@ -1,0 +1,119 @@
+const router = require('express').Router();
+const { body, param } = require('express-validator');
+const { protect, authorize } = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const handle = require('../middleware/asyncHandler');
+const { jobFilter } = require('../controllers/jobController');
+const Job = require('../models/Job');
+const User = require('../models/User');
+const External = require('../models/ExternalApplication');
+
+router.use(protect, authorize('candidate'));
+const id = [param('id').isMongoId(), validate];
+router.get(
+  '/alerts',
+  handle(async (req, res) => {
+    const alerts = await Promise.all(
+      req.user.alerts.map(async ({ _id, search, seenAt }) => {
+        const filters = Object.fromEntries(new URLSearchParams(search));
+        const filter = await jobFilter(filters);
+        filter.firstSeenAt = { $gt: seenAt };
+        const [count, matches] = await Promise.all([
+          Job.countDocuments(filter),
+          Job.find(filter)
+            .select('title location external.company')
+            .sort({ firstSeenAt: -1 })
+            .limit(5)
+            .lean(),
+        ]);
+        return { _id, filters, count, matches };
+      }),
+    );
+    res.json(alerts);
+  }),
+);
+router.post(
+  '/alerts',
+  require('../middleware/search'),
+  handle(async (req, res) => {
+    const params = new URLSearchParams();
+    for (const key of ['q', 'location', 'skill', 'type', 'level', 'days', 'paid', 'source']) {
+      if (req.query[key]) params.set(key, req.query[key]);
+    }
+    const search = params.toString();
+    const result = await User.updateOne(
+      { _id: req.user._id, 'alerts.search': { $ne: search }, 'alerts.9': { $exists: false } },
+      { $push: { alerts: { search, seenAt: new Date() } } },
+    );
+    if (!result.modifiedCount)
+      return res.status(409).json({ message: 'Search already followed or ten alerts saved.' });
+    res.status(201).json({ saved: true });
+  }),
+);
+router.patch(
+  '/alerts/:id',
+  id,
+  handle(async (req, res) => {
+    const result = await User.updateOne(
+      { _id: req.user._id, 'alerts._id': req.params.id },
+      { $set: { 'alerts.$.seenAt': new Date() } },
+    );
+    if (!result.matchedCount) return res.status(404).json({ message: 'Alert unavailable' });
+    res.json({ read: true });
+  }),
+);
+router.delete(
+  '/alerts/:id',
+  id,
+  handle(async (req, res) => {
+    await User.updateOne({ _id: req.user._id }, { $pull: { alerts: { _id: req.params.id } } });
+    res.sendStatus(204);
+  }),
+);
+const owned = (req) => ({ candidate: req.user._id, job: req.params.id });
+router.get(
+  '/tracker',
+  handle(async (req, res) => {
+    res.json(
+      await External.find({ candidate: req.user._id })
+        .select('-candidate')
+        .populate('job', 'title location external.company closedAt external.expiresAt')
+        .sort({ updatedAt: -1 })
+        .lean(),
+    );
+  }),
+);
+router.put(
+  '/tracker/:id',
+  id,
+  handle(async (req, res) => {
+    const job = await Job.exists({
+      _id: req.params.id,
+      closedAt: null,
+      'external.expiresAt': { $gt: new Date() },
+    });
+    if (!job) return res.status(409).json({ message: 'This external opening is unavailable.' });
+    await External.updateOne(owned(req), { $setOnInsert: { status: 'Applied' } }, { upsert: true });
+    res.json({ tracked: true });
+  }),
+);
+router.patch(
+  '/tracker/:id',
+  id,
+  body('status').isString().bail().isIn(External.schema.path('status').enumValues),
+  validate,
+  handle(async (req, res) => {
+    const result = await External.updateOne(owned(req), { $set: { status: req.body.status } });
+    if (!result.matchedCount) return res.status(404).json({ message: 'Application unavailable' });
+    res.json({ updated: true });
+  }),
+);
+router.delete(
+  '/tracker/:id',
+  id,
+  handle(async (req, res) => {
+    await External.deleteOne(owned(req));
+    res.sendStatus(204);
+  }),
+);
+module.exports = router;

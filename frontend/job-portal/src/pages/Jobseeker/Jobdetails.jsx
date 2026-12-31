@@ -7,7 +7,8 @@ import { QueryState, FormError } from '../../components/UI';
 import { ExternalApply, Monogram, BookmarkButton, Meta } from './Components/JobCard';
 import { openResume } from '../../services/resume';
 
-function CareerSite({ job }) {
+import { TrackButton } from './CareerTools';
+function CareerSite({ job, user }) {
   const e = job.external;
   const unavailable =
     job.closedAt || Date.parse(e.deadline) <= Date.now() || Date.parse(e.expiresAt) <= Date.now();
@@ -23,7 +24,11 @@ function CareerSite({ job }) {
               : e.company + '’s ' + e.provider + ' page.')}
       </p>
       <ExternalApply job={job} />
-      <p>WorkFlow does not send your résumé or track submissions on other sites.</p>
+      <p>
+        WorkFlow can’t see submissions on other sites. After submitting, mark this role as applied
+        to track it here.
+      </p>
+      {!unavailable && <TrackButton job={job} user={user} />}
       <small>
         Source: {e.provider} · Last seen {new Date(e.checkedAt).toLocaleString()}
       </small>
@@ -132,6 +137,12 @@ export default function Details({ user }) {
               </div>
               <h1>{job.title}</h1>
               <Meta job={job} />
+              {job.eligibility && (
+                <p>
+                  From the listing — “{job.eligibility.evidence}”. Check all requirements with the
+                  employer.
+                </p>
+              )}
               <hr />
               {!!(job.external?.topics || job.skillsRequired).length && (
                 <>
@@ -149,7 +160,8 @@ export default function Details({ user }) {
                   </div>
                   {user?.role === 'candidate' && (
                     <p>
-                      Checks show exact matches with your profile. You can apply with missing skills.
+                      Checks show exact matches with your profile. You can apply with missing
+                      skills.
                     </p>
                   )}
                 </>
@@ -169,7 +181,11 @@ export default function Details({ user }) {
               )}
             </article>
             <aside className="panel pad stack">
-              {job.external ? <CareerSite job={job} /> : <Apply key={jobId} job={job} user={user} />}
+              {job.external ? (
+                <CareerSite job={job} user={user} />
+              ) : (
+                <Apply key={jobId} job={job} user={user} />
+              )}
             </aside>
           </div>
         )}

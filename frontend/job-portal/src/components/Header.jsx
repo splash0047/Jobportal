@@ -1,8 +1,9 @@
+import { portal } from '../redux/portal';
 import { publicBoard } from '../services/publicBoard';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Moon, Sun, LogOut, Menu, X, ArrowUpRight } from 'lucide-react';
 import { useDispatch } from 'react-redux';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useEffect, useState } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import { sessionChanged } from '../redux/store';
@@ -12,12 +13,8 @@ export default function Header({ user }) {
     navigate = useNavigate(),
     location = useLocation();
   const [menu, setMenu] = useState(false);
-  const [dark, setDark] = useState(
-    () =>
-      localStorage.theme === 'dark' ||
-      (!localStorage.theme && matchMedia('(prefers-color-scheme: dark)').matches),
-  );
-  useEffect(() => {
+  const [dark, setDark] = useState(() => localStorage.theme !== 'light');
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
   useEffect(() => {
@@ -35,8 +32,18 @@ export default function Header({ user }) {
     }
   }
   const hiring = user?.role === 'recruiter';
+  const alerts = portal.useAlertsQuery(undefined, {
+    skip: !publicBoard && user?.role !== 'candidate',
+    pollingInterval: 300000,
+    skipPollingIfUnfocused: true,
+  });
+  const unread = alerts.data?.filter((a) => a.count > 0).length;
   const links = publicBoard
-    ? [['/find-jobs', 'Find jobs']]
+    ? [
+        ['/find-jobs', 'Find jobs'],
+        ['/alerts', 'Alerts'],
+        ['/my-applications', 'Applications'],
+      ]
     : hiring
       ? [
           ['/employer-dashboard', 'Overview'],
@@ -47,6 +54,7 @@ export default function Header({ user }) {
       : [
           ['/find-jobs', 'Find jobs'],
           ['/saved-jobs', 'Saved jobs'],
+          ['/alerts', 'Alerts'],
           ['/my-applications', 'Applications'],
         ];
   return (
@@ -67,12 +75,18 @@ export default function Header({ user }) {
               to={path}
               className={({ isActive }) =>
                 isActive ||
-                (path === '/find-jobs' && ['/', '/jobs'].includes('/' + location.pathname.split('/')[1]))
+                (path === '/find-jobs' &&
+                  ['/', '/jobs'].includes('/' + location.pathname.split('/')[1]))
                   ? 'current'
                   : ''
               }
             >
               {label}
+              {path === '/alerts' && !!unread && (
+                <span className="count" aria-label={unread + ' searches with new matches'}>
+                  {unread}
+                </span>
+              )}
             </NavLink>
           ))}
           {!publicBoard && !user && (

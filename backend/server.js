@@ -122,6 +122,7 @@ app.use(
 
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/career', require('./routes/careerRoutes'));
 app.use('/api/jobs', require('./routes/jobRoutes'));
 if (process.env.RESUME_UPLOADS === 'off') {
   app.use('/api/resume', (_req, res) =>

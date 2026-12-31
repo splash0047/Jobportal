@@ -37,7 +37,11 @@ const jobSchema = mongoose.Schema(
       type: new mongoose.Schema(
         {
           key: { type: String, required: true },
-          provider: { type: String, enum: ['Greenhouse', 'Lever', 'Ashby', 'Jooble'], required: true },
+          provider: {
+            type: String,
+            enum: ['Greenhouse', 'Lever', 'Ashby', 'Jooble'],
+            required: true,
+          },
           board: String,
           postingId: String,
           company: { type: String, required: true },
@@ -49,6 +53,17 @@ const jobSchema = mongoose.Schema(
           missingSince: Date,
           topics: [String],
           workplace: String,
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    firstSeenAt: { type: Date, default: Date.now, immutable: true },
+    eligibility: {
+      type: new mongoose.Schema(
+        {
+          level: { type: String, enum: ['intern', 'fresher', 'one'] },
+          evidence: String,
         },
         { _id: false },
       ),
@@ -67,6 +82,7 @@ jobSchema.index(
 );
 jobSchema.index({ 'external.provider': 1, 'external.board': 1, closedAt: 1 });
 jobSchema.index({ closedAt: 1, createdAt: -1, _id: -1 });
+jobSchema.index({ firstSeenAt: -1 });
 jobSchema.index({ recruiterId: 1, createdAt: -1 });
 
 const Job = mongoose.model('Job', jobSchema);

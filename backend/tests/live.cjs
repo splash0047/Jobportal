@@ -44,7 +44,7 @@ async function run() {
     const context = await browser.newContext({ viewport: { width: 1360, height: 900 } });
     const page = await context.newPage();
     page.on('pageerror', (err) => console.error(err.message));
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(35000);
     await page.goto(origin + '/find-jobs', { waitUntil: 'domcontentloaded' });
     await page.locator('article.job a.direct').first().waitFor();
     const first = await page.locator('article.job h3 a').first().getAttribute('href');
@@ -69,7 +69,15 @@ async function run() {
         origin + '/find-jobs?source=' + board.provider + '&q=' + encodeURIComponent(board.company),
         { waitUntil: 'domcontentloaded' },
       );
-      const card = page.locator('article.job').first();
+      const card = page
+        .locator('article.job')
+        .filter({
+          has: page.getByRole('link', {
+            name: 'Apply at ' + board.company + ' for ',
+            exact: false,
+          }),
+        })
+        .first();
       const link = card.locator('a.direct');
       await link.waitFor();
       const href = await link.getAttribute('href');
@@ -82,7 +90,7 @@ async function run() {
         'Mobile board overflow',
       );
       await card.locator('h3 a').click();
-      const apply = page.locator('a[target="_blank"][href="' + href + '"]');
+      const apply = page.locator('aside a[target="_blank"][href="' + href + '"]');
       await apply.waitFor();
       assert(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

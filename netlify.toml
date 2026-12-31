@@ -1,7 +1,7 @@
 [build]
   base = "frontend/job-portal"
   publish = "dist"
-  command = "npm run build"
+  command = "npm run build && node netlify/prepare.mjs"
 
 [build.environment]
   NODE_VERSION = "22"

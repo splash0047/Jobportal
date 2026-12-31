@@ -3,7 +3,8 @@ import { publicBoard } from '../../../services/publicBoard';
 import { ArrowUpRight, Bookmark, MapPin, BriefcaseBusiness, Banknote, Clock3 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { portal } from '../../../redux/portal';
-import { company, age, date } from '../../../services/format';
+import { TrackButton } from '../CareerTools';
+import { company, age, date, levels } from '../../../services/format';
 import { Status } from '../../../components/UI';
 
 export function BookmarkButton({ job, user }) {
@@ -72,6 +73,9 @@ export function Meta({ job }) {
         </span>
       )}
       {job.external?.workplace && <span>{job.external.workplace}</span>}
+      {job.eligibility && job.eligibility.level !== 'intern' && (
+        <span className="tag known">{levels[job.eligibility.level]}</span>
+      )}
       {job.salary && (
         <span>
           <Banknote />
@@ -144,13 +148,21 @@ export default function JobCard({ job, user }) {
         <div className="spread source-actions">
           <div className="chips">
             {skills.slice(0, 5).map((skill, i) => (
-              <span key={i} className={'tag ' + (known.includes(skill.toLowerCase()) ? 'known' : '')}>
+              <span
+                key={i}
+                className={'tag ' + (known.includes(skill.toLowerCase()) ? 'known' : '')}
+              >
                 {skill}
               </span>
             ))}
             {skills.length > 5 && <span className="tag">+{skills.length - 5}</span>}
           </div>
-          <ExternalApply compact job={job} />
+          {job.external && !job.closedAt && (
+            <div className="row track-actions">
+              <TrackButton job={job} user={user} />
+              <ExternalApply compact job={job} />
+            </div>
+          )}
         </div>
       </div>
     </article>

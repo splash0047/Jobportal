@@ -33,6 +33,7 @@ const userSchema = mongoose.Schema({
         description: String,
         location: String
     },
+    alerts: [{ search: String, seenAt: Date }],
     savedJobs: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Job' }],
     resumeURL: {
         type: String

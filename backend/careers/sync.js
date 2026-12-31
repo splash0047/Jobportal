@@ -18,8 +18,14 @@ async function saveSnapshot(board, { jobs, complete }, now = new Date()) {
       updateOne: {
         filter: { 'external.key': external.key },
         update: {
-          $set: { ...fields, external: { ...external, expiresAt }, closedAt: null, updatedAt: now },
-          $setOnInsert: { createdAt: external.publishedAt || now },
+          $set: {
+            ...fields,
+            eligibility: fields.eligibility || null,
+            external: { ...external, expiresAt },
+            closedAt: null,
+            updatedAt: now,
+          },
+          $setOnInsert: { firstSeenAt: now, createdAt: external.publishedAt || now },
         },
         upsert: true,
         timestamps: false,
@@ -51,7 +57,10 @@ async function refreshBoard(board, { load = loadBoard, force = false } = {}) {
   const id = boardId(board),
     lease = randomUUID(),
     start = new Date();
-  const free = { _id: id, $and: [{ $or: [{ leaseUntil: null }, { leaseUntil: { $lte: start } }] }] };
+  const free = {
+    _id: id,
+    $and: [{ $or: [{ leaseUntil: null }, { leaseUntil: { $lte: start } }] }],
+  };
   // Manual runs may bypass the normal interval for public ATS boards, never the Jooble quota.
   if (!force || board.provider === 'Jooble')
     free.$and.push({ $or: [{ nextRunAt: null }, { nextRunAt: { $lte: start } }] });
@@ -93,17 +102,31 @@ async function refreshBoard(board, { load = loadBoard, force = false } = {}) {
     };
   }
   outcome.durationMs = Date.now() - start;
-  await FeedState.updateOne({ _id: id, lease }, { $set: outcome, $unset: { lease: 1, leaseUntil: 1 } });
+  await FeedState.updateOne(
+    { _id: id, lease },
+    { $set: outcome, $unset: { lease: 1, leaseUntil: 1 } },
+  );
   console.log(JSON.stringify({ event: 'career_sync', id, ...outcome }));
   return { id, ...outcome };
 }
 
 async function syncAll(options) {
   const boards = sources();
-  const outcomes = await Promise.allSettled(boards.map((b) => refreshBoard(b, options)));
-  return outcomes.map((o, i) =>
-    o.status === 'fulfilled' ? o.value : { id: boardId(boards[i]), status: 'failed' },
-  );
+  // Keep memory and simultaneous requests bounded even for large boards.
+  const outcomes = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < boards.length) {
+      const i = cursor++;
+      try {
+        outcomes[i] = await refreshBoard(boards[i], options);
+      } catch {
+        outcomes[i] = { id: boardId(boards[i]), status: 'failed' };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(5, boards.length) }, worker));
+  return outcomes;
 }
 
 function startScheduler(state) {
