@@ -21,7 +21,9 @@ const applyForJob = async (req, res) => {
   }
 
   if (job.external)
-    return res.status(409).json({ message: 'Use the original career site to apply for this listing.' });
+    return res
+      .status(409)
+      .json({ message: 'Use the original career site to apply for this listing.' });
   if (job.closedAt) return res.status(409).json({ message: 'This job is closed' });
   if (process.env.RESUME_UPLOADS === 'off')
     return res.status(503).json({ message: 'Résumé storage is disabled on this deployment.' });
@@ -43,6 +45,12 @@ const applyForJob = async (req, res) => {
     throw error;
   }
 
+  if (application.resumeAsset?.resourceType === 'pages') {
+    await require('../models/Resume').updateOne(
+      { _id: application.resumeAsset.publicId, owner: req.user._id },
+      { $unset: { discardAfter: 1 } },
+    );
+  }
   res.status(201).json(publicApplication(application));
 };
 
@@ -54,7 +62,10 @@ const getJobApplications = async (req, res) => {
     return res.status(400).json({ message: 'Invalid job ID' });
   const job = await Job.findOne({ _id: req.params.jobId, recruiterId: req.user._id });
   if (!job) return res.status(404).json({ message: 'Job not found' });
-  const applications = await Application.find({ jobId: req.params.jobId, recruiterId: req.user._id })
+  const applications = await Application.find({
+    jobId: req.params.jobId,
+    recruiterId: req.user._id,
+  })
     .populate('candidateId', 'name email profile')
     .sort({ matchScore: -1 }); // Sort by best match
 

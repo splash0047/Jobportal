@@ -7,11 +7,28 @@ import toast from 'react-hot-toast';
 export default function ResumeUpload({ user, onSkills }) {
   const [upload, result] = portal.useResumeMutation();
   const [file, setFile] = useState(null);
+  const [preparing, prepare] = useState(false);
   const tooBig = file?.size > 5 * 1024 * 1024;
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    const response = await upload(new FormData(form));
+    let data = new FormData(form);
+    if (user.resumeMode === 'pages') {
+      prepare(true);
+      try {
+        data = await (await import('../../services/resumePages')).resumePages(file);
+      } catch (err) {
+        toast.error(
+          err.message.startsWith('Use a résumé') || err.message.startsWith('The rendered')
+            ? err.message
+            : 'Unable to read this PDF. Choose an unlocked, valid PDF.',
+        );
+        return;
+      } finally {
+        prepare(false);
+      }
+    }
+    const response = await upload(data);
     if (response.data) {
       form.reset();
       setFile(null);
@@ -28,16 +45,22 @@ export default function ResumeUpload({ user, onSkills }) {
         </button>
       )}
       <p>
-        Replacing your résumé only affects future applications. Review any skills extracted from your
-        file.
+        Replacing your résumé only affects future applications. Review any skills extracted from
+        your file.
       </p>
+      {user.resumeMode === 'pages' && (
+        <p>
+          Your browser converts up to five pages into a private image-only PDF. Links and selectable
+          text are removed. Check the saved copy before applying.
+        </p>
+      )}
       <label>
         {user.hasResume ? 'Choose a replacement' : 'Choose a PDF'} · 5 MB max
         <input
           type="file"
           name="resume"
           accept=".pdf,application/pdf"
-          disabled={result.isLoading}
+          disabled={preparing || result.isLoading}
           required
           onChange={(e) => {
             setFile(e.target.files[0]);
@@ -46,12 +69,14 @@ export default function ResumeUpload({ user, onSkills }) {
         />
       </label>
       {tooBig && <p className="error">Choose a PDF smaller than 5 MB.</p>}
-      <button disabled={!file || tooBig || result.isLoading} className="btn">
-        {result.isLoading ? 'Uploading…' : 'Upload résumé'}
+      <button disabled={preparing || !file || tooBig || result.isLoading} className="btn">
+        {preparing ? 'Preparing…' : result.isLoading ? 'Uploading…' : 'Upload résumé'}
       </button>
       <FormError error={result.error} />
       {result.data && !result.data.parsingAvailable && (
-        <p role="status">PDF saved. Automatic extraction was unavailable. Enter your skills manually.</p>
+        <p role="status">
+          PDF saved. Automatic extraction was unavailable. Enter your skills manually.
+        </p>
       )}
     </form>
   );

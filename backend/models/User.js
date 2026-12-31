@@ -33,7 +33,12 @@ const userSchema = mongoose.Schema({
         description: String,
         location: String
     },
-    alerts: [{ search: String, seenAt: Date }],
+    alerts: [{ search: String, seenAt: Date, followedAt: {type:Date,default:Date.now} }],
+    digest: {
+      enabled:Boolean, sentAt:Date, expiresAt:Date, codeHash:String, attempts:Number,
+      since:Date, nextAt:Date, lastSentAt:Date, stop:String, lease:String,
+      leaseUntil:Date, pendingKey:String, until:Date,
+    },
     savedJobs: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Job' }],
     resumeURL: {
         type: String
@@ -45,6 +50,8 @@ const userSchema = mongoose.Schema({
 }, {
     timestamps: true
 });
+
+userSchema.index({'digest.enabled':1,'digest.nextAt':1});
 
 // Encrypt password using bcrypt
 userSchema.pre('save', async function () {

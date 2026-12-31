@@ -2,7 +2,7 @@ const generateToken = require('./generateToken');
 const cookieName = 'workflow_session';
 const options = () => ({
   path: '/',
-  secure: process.env.NODE_ENV === 'production',
+  secure: process.env.NODE_ENV === 'production' || process.env.WORKFLOW_FUNCTION === 'true',
   sameSite: 'lax',
   httpOnly: true,
 });

@@ -111,15 +111,33 @@ async function refreshBoard(board, { load = loadBoard, force = false } = {}) {
 }
 
 async function syncAll(options) {
-  const boards = sources();
+  let boards = sources();
   // Keep memory and simultaneous requests bounded even for large boards.
+  if (options?.deadline) {
+    const states = await FeedState.find({}).select('nextRunAt').lean();
+    const due = new Map(states.map((s) => [s._id, +s.nextRunAt || 0]));
+    if (!options.force)
+      boards = boards.filter((board) => (due.get(boardId(board)) || 0) <= Date.now());
+    boards.sort((a, b) => (due.get(boardId(a)) || 0) - (due.get(boardId(b)) || 0));
+  }
   const outcomes = [];
   let cursor = 0;
   async function worker() {
-    while (cursor < boards.length) {
+    while (cursor < boards.length && (!options?.deadline || Date.now() + 1000 < options.deadline)) {
       const i = cursor++;
       try {
-        outcomes[i] = await refreshBoard(boards[i], options);
+        outcomes[i] = await refreshBoard(
+          boards[i],
+          options?.deadline
+            ? {
+                ...options,
+                load: (board) =>
+                  loadBoard(board, {
+                    timeout: Math.max(500, Math.min(12000, options.deadline - Date.now())),
+                  }),
+              }
+            : options,
+        );
       } catch {
         outcomes[i] = { id: boardId(boards[i]), status: 'failed' };
       }

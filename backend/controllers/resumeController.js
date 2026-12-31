@@ -108,14 +108,18 @@ const signedResume = (req, res, asset) => {
   res.set('Cache-Control', 'no-store').json({ url, expiresAt });
 };
 
-const getMyResume = (req, res) => signedResume(req, res, req.user.resumeAsset);
+const getMyResume = (req,res)=>req.user.resumeAsset?.resourceType==='pages'
+  ?require('./pageResume').read(res,req.user.resumeAsset,req.user._id)
+  :signedResume(req,res,req.user.resumeAsset);
 
 const getApplicationResume = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id))
     return res.status(400).json({ message: 'Invalid application ID' });
   const application = await Application.findOne({ _id: req.params.id, recruiterId: req.user._id });
   if (!application) return res.status(404).json({ message: 'Application not found' });
-  return signedResume(req, res, application.resumeAsset);
+  if(application.resumeAsset?.resourceType==='pages')
+    return require('./pageResume').read(res,application.resumeAsset,application.candidateId);
+  return signedResume(req,res,application.resumeAsset);
 };
 
 module.exports = { uploadResume, getMyResume, getApplicationResume };

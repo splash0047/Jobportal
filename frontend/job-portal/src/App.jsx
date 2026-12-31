@@ -11,6 +11,9 @@ import Board from './pages/Jobseeker/JobSeekerDashboard';
 const Alerts = lazy(() =>
   import('./pages/Jobseeker/CareerTools').then((m) => ({ default: m.Alerts })),
 );
+const Unsubscribe = lazy(() =>
+  import('./pages/Jobseeker/EmailAlerts').then((m) => ({ default: m.Unsubscribe })),
+);
 const Auth = lazy(() => import('./pages/Auth/Login'));
 const Details = lazy(() => import('./pages/Jobseeker/Jobdetails'));
 const Saved = lazy(() => import('./pages/Jobseeker/SavedJobs'));
@@ -55,6 +58,7 @@ function Portal() {
             }
           >
             <Routes>
+              {!publicBoard && <Route path="/unsubscribe" element={<Unsubscribe />} />}
               {['/', '/find-jobs'].map((path) => (
                 <Route key={path} path={path} element={<Board user={user} />} />
               ))}
