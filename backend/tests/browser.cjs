@@ -253,6 +253,17 @@ async function run() {
   await wait(c, 'Network Engineer');
   await snap(c, 'dark');
   await c.setViewportSize({ width: 1280, height: 880 });
+  for (const [name, key, value] of [
+    ['2027 batch', 'batch', '2027'],
+    ['Off-campus', 'drive', 'offcampus'],
+    ['Hiring drives', 'drive', 'drive'],
+  ]) {
+    await click(c, name);
+    await wait(c, 'No matching roles');
+    assert.equal(new URL(c.url()).searchParams.get(key), value);
+    await click(c, name);
+    await wait(c, 'Network Engineer');
+  }
   await click(c, 'Freshers / 0 years');
   await wait(c, 'No matching roles');
   await click(c, 'Follow search');

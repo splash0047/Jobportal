@@ -75,7 +75,7 @@ test('drive tags use specific hiring wording only', () => {
   assert.equal(drives('Junior analyst', 'Full-time', 'No walk-in interview').length, 0);
   assert.deepEqual(
     drives('Graduate engineer trainee', 'Full-time', 'Off-campus hiring drive').map((d) => d.tag),
-    ['drive', 'graduate'],
+    ['drive', 'offcampus', 'graduate'],
   );
 });
 test('recruitment duties are distinct from invitations to applicants', () => {
@@ -105,5 +105,38 @@ test('recruitment duties are distinct from invitations to applicants', () => {
   assert.deepEqual(tags('Walk-in interview for recruiters', 'Support scheduling.'), ['walkin']);
   assert.deepEqual(tags('Analyst', 'No walk-in interviews. Apply for the off-campus drive.'), [
     'drive',
+    'offcampus',
   ]);
+});
+
+test('branch names and abbreviations match without treating Engineering as an eligible branch', () => {
+  for (const branch of ['Computer Science and Engineering', 'Computer Science & Engineering']) {
+    const description = 'Eligible branches: ' + branch + ', IT and ECE';
+    assert.deepEqual(extract(description)[0].values, [branch, 'IT', 'ECE']);
+    for (const name of ['CSE', branch, 'Information Technology', 'ECE'])
+      assert.equal(evaluate({ description }, { branch: name }).confirmed, 1, name);
+    assert.equal(evaluate({ description }, { branch: 'Engineering' }).conflicts, 1);
+  }
+  assert.deepEqual(extract('2026/2027 batch')[0].values, ['2026', '2027']);
+  assert.deepEqual(extract('YOP: 2027')[0].values, ['2027']);
+  assert.deepEqual(extract('Hiring drive 2027. Apply by 15 January 2027.'), []);
+});
+
+test('internships, off-campus invitations, online drives and negative PPO terms are distinct', () => {
+  const drives = require('../careers/drives');
+  const tags = (text) => drives('IT Intern', 'Internship', text).map((d) => d.tag);
+  for (const text of [
+    'PPO is not offered',
+    'No option for a PPO',
+    'PPO: No',
+    'Pre-placement offer will not be available',
+    'Help with off-campus hiring drives',
+    'This is not an off-campus hiring drive.',
+    'Off-campus hiring drive is closed.',
+    'On-campus only. Off-campus hiring drive applications not accepted.',
+  ])
+    assert.deepEqual(tags(text), ['internship'], text);
+  assert.deepEqual(tags('PPO available'), ['ppo', 'internship']);
+  assert.deepEqual(tags('Register for our online drive.'), ['drive', 'internship']);
+  assert.deepEqual(tags('Apply for our off-campus drive.'), ['drive', 'offcampus', 'internship']);
 });

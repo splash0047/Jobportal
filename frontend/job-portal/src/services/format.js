@@ -28,6 +28,7 @@ export const levels = {
 export const drives = {
   all: 'All drives and student opportunities',
   drive: 'Hiring drives',
+  offcampus: 'Off-campus',
   graduate: 'Graduate programmes',
   internship: 'Internships',
   ppo: 'Pre-placement offers',

@@ -106,7 +106,8 @@ export const portal = createApi({
     alerts: build.query({ query: () => '/career/alerts', providesTags: ['Alerts'] }),
     tracker: build.query({ query: () => '/career/tracker', providesTags: ['Tracker'] }),
     alertChange: build.mutation({
-      query: ({ id, method, params }) => ({
+      query: ({ id, method, params, through }) => ({
+        data: method === 'patch' ? { through } : undefined,
         url: '/career/alerts' + (id ? '/' + id : ''),
         method,
         params,

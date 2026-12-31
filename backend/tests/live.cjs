@@ -16,7 +16,7 @@ async function run() {
     assert.deepEqual(result.unavailable, []);
     jobs = result.jobs;
   } else {
-    const health = await read('/health/feeds');
+    const health = await read('/api/health/feeds');
     assert(health.boards.every((b) => b.status === 'ok'));
     let after = '';
     do {
@@ -25,7 +25,14 @@ async function run() {
       after = result.next;
     } while (after);
   }
-  const boards = sources().filter((b) => b.provider !== 'Jooble');
+  const wanted = process.env.LIVE_BOARDS?.split(',');
+  const boards = sources().filter(
+    (b) => b.provider !== 'Jooble' && (!wanted || wanted.includes(b.slug)),
+  );
+  assert(
+    boards.length && (!wanted || wanted.length === boards.length),
+    'Unknown or disabled LIVE_BOARDS',
+  );
   assert(jobs.length);
   assert.equal(new Set(jobs.map((j) => j.external.key)).size, jobs.length);
   console.log(
@@ -64,16 +71,21 @@ async function run() {
     }
     for (const board of boards) {
       const roles = jobs.filter((j) => j.external.board === board.slug);
+      if (!roles.length && ['Unstop', 'Amazon'].includes(board.provider) && !wanted) {
+        console.log(board.company, 'no active roles in current search');
+        continue;
+      }
       assert(roles.length, board.company + ' returned no active roles');
+      const company = roles[0].external.company;
       await page.goto(
-        origin + '/find-jobs?source=' + board.provider + '&q=' + encodeURIComponent(board.company),
+        origin + '/find-jobs?source=' + board.provider + '&q=' + encodeURIComponent(company),
         { waitUntil: 'domcontentloaded' },
       );
       const card = page
         .locator('article.job')
         .filter({
           has: page.getByRole('link', {
-            name: 'Apply at ' + board.company + ' for ',
+            name: 'Apply at ' + company + ' for ',
             exact: false,
           }),
         })
@@ -98,16 +110,33 @@ async function run() {
       );
       const [form] = await Promise.all([context.waitForEvent('page'), apply.click()]);
       await form.waitForURL((url) => url.protocol === 'https:', { waitUntil: 'commit' });
-      assert.equal(new URL(form.url()).origin, new URL(href).origin);
-      assert(form.url().includes(role.external.postingId));
-      await form
-        .locator('form input, input[type="email"], input[type="file"]')
-        .first()
-        .waitFor({ state: 'attached', timeout: 35000 });
+      const destination = new URL(form.url());
+      const id = role.external.postingId;
+      if (board.provider === 'Amazon' && destination.hostname === 'atoz.amazon')
+        assert(destination.pathname.endsWith('/job/' + id));
+      else {
+        assert.equal(destination.origin, new URL(href).origin);
+        assert(destination.pathname.includes(id));
+      }
+      if (['Unstop', 'Amazon'].includes(board.provider)) {
+        await form.waitForFunction((title) => {
+          const text = document.body?.innerText || '';
+          const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+          return (
+            normalize(text).includes(normalize(title)) &&
+            /quick apply|apply now|apply on company site/i.test(text)
+          );
+        }, role.title);
+      } else {
+        await form
+          .locator('form input, input[type="email"], input[type="file"]')
+          .first()
+          .waitFor({ state: 'attached', timeout: 35000 });
+      }
       console.log(
         board.company,
         roles.length,
-        'verified application form:',
+        'verified application page',
         await form.title(),
         form.url(),
       );

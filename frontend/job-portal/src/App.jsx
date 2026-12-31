@@ -98,7 +98,7 @@ function Portal() {
           </Suspense>
         )}
       </main>
-      <Toaster />
+      <Toaster position="bottom-center" toastOptions={{ style: { pointerEvents: 'none' } }} />
     </>
   );
 }

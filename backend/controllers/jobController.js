@@ -96,7 +96,7 @@ const createJob = async (req, res) => {
     description,
     feeWarning: require('../careers/quality').feeWarning(description),
     drives: require('../careers/drives')(title, type, description),
-    criteria: require('../careers/fit').extract(description),
+    criteria: require('../careers/fit').extract(title + '\n' + description),
     eligibility: eligibility(title, type, description),
     skillsRequired: uniqueSkills(skillsRequired),
     location,
@@ -111,20 +111,10 @@ const createJob = async (req, res) => {
 // @desc    Get all jobs
 // @route   GET /api/jobs
 // @access  Public
-async function jobFilter({
-  q,
-  location,
-  skill,
-  days,
-  paid,
-  type,
-  source,
-  level,
-  drive,
-  batch,
-  time,
-  full,
-}) {
+async function jobFilter(
+  { q, location, skill, days, paid, type, source, level, drive, batch, time, full },
+  now = new Date(),
+) {
   const literal = (value) => ({
     $regex: value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     $options: 'i',
@@ -134,10 +124,10 @@ async function jobFilter({
   else if (source) filter['external.provider'] = source;
   if (drive) filter['drives.tag'] = drive === 'all' ? { $exists: true } : drive;
   if (batch) filter.criteria = { $elemMatch: { key: 'year', values: batch } };
-  if (time === 'hour') filter.firstSeenAt = { $gt: new Date(Date.now() - 3600000) };
+  if (time === 'hour') filter.firstSeenAt = { $gt: new Date(+now - 3600000) };
   if (time === 'deadline')
-    filter['external.deadline'] = { $gt: new Date(), $lte: new Date(Date.now() + 7 * 86400000) };
-  if (time === 'reopened') filter.reopenedAt = { $gt: new Date(Date.now() - 7 * 86400000) };
+    filter['external.deadline'] = { $gt: now, $lte: new Date(+now + 7 * 86400000) };
+  if (time === 'reopened') filter.reopenedAt = { $gt: new Date(+now - 7 * 86400000) };
   if (q && full) filter.$text = { $search: q };
   else if (q) {
     const term = literal(q);
@@ -164,7 +154,7 @@ async function jobFilter({
   if (type) filter.type = { $in: type.split(',') };
   if (paid) filter.salary = { $regex: '\\S' };
   if (days) {
-    filter.createdAt = { $gte: new Date(Date.now() - Number(days) * 86400000) };
+    filter.createdAt = { $gte: new Date(+now - Number(days) * 86400000) };
     filter.$and.push({ $or: [{ external: null }, { 'external.publishedAt': { $ne: null } }] });
   }
 

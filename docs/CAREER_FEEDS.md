@@ -1,15 +1,24 @@
 # Career feeds and deployment
 
-The board combines jobs posted by WorkFlow recruiters with India openings from [55 company career pages](../backend/careers/boards.json). The importer uses their public posting APIs. There is no scraped login session, startup seed or fallback catalog.
+The board combines jobs posted by WorkFlow recruiters with India openings from [57 employer boards and one multi-employer portal](../backend/careers/boards.json). The importer uses their public posting APIs. There is no scraped login session, startup seed or fallback catalog.
 
 | Provider | Live input | Destination |
 | --- | --- | --- |
 | Greenhouse | [DoorDash India](https://boards-api.greenhouse.io/v1/boards/doordashindia/jobs?content=true) and [NICE](https://boards-api.greenhouse.io/v1/boards/nice/jobs?content=true) | Job-specific Greenhouse form on the corresponding regional host |
 | Lever | [Zeta](https://api.lever.co/v0/postings/zeta?mode=json) | The posting's application form |
 | Ashby | [OpenGov](https://api.ashbyhq.com/posting-api/job-board/opengov) | Listed jobs with an Ashby application form |
+| Amazon Jobs | [India intern search](https://www.amazon.jobs/en/search.json?base_query=intern&country=IND&result_limit=100) | Amazon job page with the posting ID and an Apply now action |
+| Unstop India | [Public opportunities](https://unstop.com/jobs) with open, free registration and Indian locations | Specific Unstop job or internship page with the employer and posting ID |
 | Jooble | Optional India search with an operator-provided key | Jooble listing, labeled separately from employer forms |
 
 Only use sources and excerpts you have permission to display. Review each provider's terms and attribution requirements before public distribution. These boards cover a subset of India roles. The location rule uses a country code when available, otherwise India or recognized city names. It can miss jobs with unusual or unspecified locations. A role's presence in a feed does not guarantee the employer will continue accepting applications.
+
+## India early-career searches
+
+- The default registry includes `instawork`, `amazon-india` and `india-students`. Deployments with an explicit `CAREER_BOARDS` allowlist need those slugs to include the new sources. Sample searches are freshers (`/find-jobs?level=fresher`), internships (`/find-jobs?level=intern`), 2027 graduates (`/find-jobs?batch=2027`), hiring drives (`/find-jobs?drive=drive`) and off-campus (`/find-jobs?drive=offcampus`).
+- The Amazon search takes up to 100 results. Unstop searches the first page of eight job and internship queries for freshers, software roles, trainees, graduation years and drives. The importer combines overlapping results by posting ID, checks the registration start and the earlier closing date, and skips listings without an Indian city or a Pan India title. A provider may change these public endpoints or limit traffic. A failed page marks the sync partial. Neither search source retires jobs by omission.
+- Instawork and Unstop are limited to roles with experience, internship, student programme, drive or batch evidence. A calendar year in an event title or deadline alone does not establish graduation eligibility. General drives can target experienced applicants. Candidates should confirm full eligibility and any sign-in requirements on the destination page.
+- A followed search counts discoveries since the last read. Reopened searches use the reopening date. Marking results read sends the returned `through` timestamp, so later results stay unread. In public previews, read tracking uses the observed posting IDs in the same browser.
 
 ## Run with Docker Compose
 
@@ -33,7 +42,7 @@ Open [the job board](http://localhost:5000/find-jobs) or [Pune jobs](http://loca
 - JOOBLE_IN_KEY enables a separate search on the server. JOOBLE_LOCATION defaults to Pune and JOOBLE_KEYWORDS defaults to software engineer. Only the first page is requested. Validate your India account, quota, links and redistribution terms before enabling it. Never expose this key in Vite variables or log outbound URLs.
 - Each company has an independent MongoDB lease. A unique provider, board and posting ID keeps imports idempotent and preserves bookmarks. Similar roles at different sources are not merged by title. Missing postings close after two complete snapshots. Failed and incomplete responses never close jobs by omission. An expired deadline or 24 hours without confirmation hides a listing from discovery. A returning job reuses its original ID.
 - Jobs display an excerpt as text. A skill mention is not a hiring requirement. The system never invents salaries, dates or seniority. The date filter excludes rows with no published date. External Apply opens the provider's URL. WorkFlow neither transfers applicant details nor infers a successful submission.
-- Monitor /health for process liveness and /ready for database access. Alert on /health/feeds returning 503, missing successful refreshes or unexpected drops in board counts. Check the structured career_sync logs. Failed public requests retry after 15 minutes. Slow and unsuccessful HTTP responses include a request ID for troubleshooting.
+- Monitor /health for process liveness and /ready for database access. Alert on /api/health/feeds returning 503, missing successful refreshes or unexpected drops in board counts. Check the structured career_sync logs. Failed public requests retry after 15 minutes. Slow and unsuccessful HTTP responses include a request ID for troubleshooting.
 
 ## Verification
 
@@ -41,9 +50,10 @@ Run `npm test` and `npm run test:browser` from backend with TEST_MONGO_URI point
 
 ```sh
 LIVE_SITE=http://localhost:5000 npm run test:live
+LIVE_BOARDS=instawork,amazon-india,india-students LIVE_SITE=http://localhost:5000 npm run test:live
 ```
 
-The live test reads the database-backed API, checks unique jobs, paging, Pune filtering and mobile layout, then opens one employer form per configured public board without typing or submitting. It depends on live network access and assumes each selected board has an opening. CI runs deterministic tests and container startup checks without calling employers.
+The live test reads the database-backed API, checks unique jobs, paging, Pune filtering and mobile layout, then opens one application page per selected public board without typing or submitting. It depends on live network access and assumes each selected board has an opening. CI runs deterministic tests and container startup checks without calling employers.
 
 ## Netlify deploy preview
 

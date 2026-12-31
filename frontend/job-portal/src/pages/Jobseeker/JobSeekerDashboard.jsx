@@ -132,11 +132,20 @@ export default function Board({ user }) {
               {label}
             </button>
           ))}
+          {['drive', 'offcampus'].map((tag) => (
+            <button
+              key={tag}
+              aria-pressed={filters.drive === tag}
+              onClick={() => update({ drive: filters.drive === tag ? '' : tag })}
+            >
+              {drives[tag]}
+            </button>
+          ))}
           <button
-            aria-pressed={!!filters.drive}
-            onClick={() => update({ drive: filters.drive ? '' : 'all' })}
+            aria-pressed={filters.batch === '2027'}
+            onClick={() => update({ batch: filters.batch === '2027' ? '' : '2027' })}
           >
-            Off-campus
+            2027 batch
           </button>
         </div>
       </section>
@@ -181,7 +190,7 @@ export default function Board({ user }) {
             </fieldset>
           )}
           <fieldset>
-            <legend>Off-campus opportunities</legend>
+            <legend>Student opportunities</legend>
             <select
               aria-label="Opportunity type"
               value={filters.drive || ''}
@@ -233,8 +242,15 @@ export default function Board({ user }) {
             >
               <option value="">All sources</option>
               {(publicBoard
-                ? ['Greenhouse', 'Lever', 'Ashby']
-                : data?.providers || ['WorkFlow', 'Greenhouse', 'Lever', 'Ashby']
+                ? ['Greenhouse', 'Lever', 'Ashby', 'Amazon', 'Unstop']
+                : data?.providers || [
+                    'WorkFlow',
+                    'Greenhouse',
+                    'Lever',
+                    'Ashby',
+                    'Amazon',
+                    'Unstop',
+                  ]
               ).map((name) => (
                 <option key={name}>{name}</option>
               ))}
@@ -390,7 +406,13 @@ export default function Board({ user }) {
             ) : Object.keys(filters).length ? (
               <Empty
                 title="No matching roles"
-                detail="Try a broader location or remove a filter."
+                detail={
+                  filters.drive === 'offcampus'
+                    ? 'No matching posting explicitly mentions off-campus hiring. Follow this search for new drives.'
+                    : filters.batch
+                      ? 'Only jobs that explicitly list this graduation batch are shown. Remove the batch filter to see jobs with no year stated.'
+                      : 'Try a broader location or remove a filter.'
+                }
                 to="/find-jobs"
                 label="Show all jobs"
               />

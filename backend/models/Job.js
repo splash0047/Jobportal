@@ -39,7 +39,7 @@ const jobSchema = mongoose.Schema(
           key: { type: String, required: true },
           provider: {
             type: String,
-            enum: ['Greenhouse', 'Lever', 'Ashby', 'Jooble'],
+            enum: ['Greenhouse', 'Lever', 'Ashby', 'Amazon', 'Unstop', 'Jooble'],
             required: true,
           },
           board: String,

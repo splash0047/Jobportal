@@ -1525,3 +1525,8 @@ nav .count {
 .insight-row>span:last-child {font-size:.85rem;color:var(--accent);min-width:68px;text-align:right;max-width:40%}
 .insight-row:hover strong {color:var(--accent)}
 @media (prefers-reduced-motion:no-preference){.metrics a:hover{transform:translateY(-3px)} .insight-banner:after {animation:breathe 9s ease-in-out infinite alternate}@keyframes breathe{to{transform:scale(1.16) translateY(15%)}}}
+
+/* Non-interactive status announcements must never capture a tap. */
+[data-rht-toaster] [role="status"], [data-rht-toaster] > div, [data-rht-toaster] > div > div {
+  pointer-events: none !important;
+}

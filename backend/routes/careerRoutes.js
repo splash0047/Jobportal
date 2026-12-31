@@ -3,7 +3,7 @@ const { body, param } = require('express-validator');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
 const handle = require('../middleware/asyncHandler');
-const { jobFilter } = require('../controllers/jobController');
+const alertWindow = require('../careers/alertWindow');
 const Job = require('../models/Job');
 const User = require('../models/User');
 const External = require('../models/ExternalApplication');
@@ -31,20 +31,19 @@ const id = [param('id').isMongoId(), validate];
 router.get(
   '/alerts',
   handle(async (req, res) => {
+    const through = new Date();
     const alerts = await Promise.all(
       req.user.alerts.map(async ({ _id, search, seenAt }) => {
-        const filters = Object.fromEntries(new URLSearchParams(search));
-        const filter = await jobFilter(filters);
-        filter.firstSeenAt = { $gt: seenAt };
+        const { filter, field, params: filters } = await alertWindow(search, seenAt, through);
         const [count, matches] = await Promise.all([
           Job.countDocuments(filter),
           Job.find(filter)
             .select('title location external.company')
-            .sort({ firstSeenAt: -1 })
+            .sort({ [field]: -1, _id: -1 })
             .limit(5)
             .lean(),
         ]);
-        return { _id, filters, count, matches };
+        return { _id, filters, count, matches, through };
       }),
     );
     res.json(alerts);
@@ -85,10 +84,12 @@ router.post(
 router.patch(
   '/alerts/:id',
   id,
+  body('through').isString().bail().isISO8601({ strict: true }),
+  validate,
   handle(async (req, res) => {
     const result = await User.updateOne(
       { _id: req.user._id, 'alerts._id': req.params.id },
-      { $set: { 'alerts.$.seenAt': new Date() } },
+      { $max: { 'alerts.$.seenAt': new Date(Math.min(Date.now(), Date.parse(req.body.through))) } },
     );
     if (!result.matchedCount) return res.status(404).json({ message: 'Alert unavailable' });
     res.json({ read: true });

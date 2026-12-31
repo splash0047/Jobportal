@@ -27,7 +27,17 @@ module.exports = [
     .optional()
     .isString()
     .bail()
-    .isIn(['all', 'drive', 'walkin', 'assessment', 'graduate', 'internship', 'ppo', 'apprentice']),
+    .isIn([
+      'all',
+      'drive',
+      'offcampus',
+      'walkin',
+      'assessment',
+      'graduate',
+      'internship',
+      'ppo',
+      'apprentice',
+    ]),
   query('batch')
     .optional()
     .isString()
@@ -40,7 +50,7 @@ module.exports = [
     .optional()
     .isString()
     .bail()
-    .isIn(['WorkFlow', 'Lever', 'Greenhouse', 'Ashby', 'Jooble']),
+    .isIn(['WorkFlow', 'Lever', 'Greenhouse', 'Ashby', 'Amazon', 'Unstop', 'Jooble']),
   query('sort').optional().isString().bail().isIn(['newest', 'oldest']),
   validate,
 ];

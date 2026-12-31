@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const User = require('../models/User');
 const Job = require('../models/Job');
-const { jobFilter } = require('../controllers/jobController');
+const alertWindow = require('../careers/alertWindow');
 const mail = require('./delivery');
 
 const day = 86400000;
@@ -15,11 +15,8 @@ const origin = () => new URL(process.env.CLIENT_ORIGIN.split(',')[0]).origin;
 async function matches(user, until, priority = false) {
   const filters = await Promise.all(
     user.alerts.map(async (a) => {
-      const filter = await jobFilter(Object.fromEntries(new URLSearchParams(a.search)));
-      filter.firstSeenAt = {
-        $gt: new Date(Math.max(+user.digest.since, +a.followedAt || 0)),
-        $lte: until,
-      };
+      const since = Math.max(+user.digest.since, +a.followedAt || 0);
+      const { filter } = await alertWindow(a.search, since, until);
       if (priority)
         filter.$and.push({
           $or: [
