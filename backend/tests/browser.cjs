@@ -146,16 +146,24 @@ async function run() {
   await link(c, 'Upload résumé');
   await c.setViewportSize({ width: 390, height: 844 });
   await field(c, 'bio', 'Web developer');
+  await c.getByText('Academics and job preferences').click();
+  await c.getByLabel('Graduation year').fill('2027');
+  await c.getByLabel('CGPA out of 10').fill('8.1');
+  await c.getByLabel('Active backlogs').fill('0');
+  await c.getByText('Academics and job preferences').click();
   await c.getByPlaceholder('C++, React, SQL').fill('react, CSS');
   await click(c, 'Save profile');
   await wait(c, 'Profile saved');
-  await c
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'test.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4\n'),
-    });
+  const pdf = await require('pdf-lib').PDFDocument.create();
+  pdf
+    .addPage()
+    .drawText('Projects: Developed a React and TypeScript application with CSS for 100 users.');
+  const pdfBytes = Buffer.from(await pdf.save());
+  await c.locator('input[type=file]').setInputFiles({
+    name: 'test.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdfBytes,
+  });
   await click(c, 'Upload résumé');
   await wait(c, 'View current PDF');
   const cookies = await c.context().cookies();
@@ -163,11 +171,35 @@ async function run() {
   assert.equal(await c.evaluate(() => localStorage.getItem('token')), null);
   await snap(c, 'profile');
   await link(c, 'Return to job');
+  await wait(c, 'Your eligibility');
+  await c.getByText('Compare a résumé with this role').click();
+  await c
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'local.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
+  await c.getByText(/% of listed skills found/).waitFor();
+  await c.getByText('Interview practice', { exact: true }).click();
+  const savedStep = c.waitForResponse(
+    (r) => r.url().includes('/api/career/practice/') && r.request().method() === 'PUT',
+  );
+  await c.getByLabel('Research the company').click();
+  assert.equal((await savedStep).status(), 200);
+  await wait(c, '1 of 5 steps complete');
+  await click(c, 'Next question');
+  await snap(c, 'practice');
   await click(c, 'Save job · Frontend Engineer');
   await click(c, 'Submit application');
   await link(c, 'Track application');
   await wait(c, 'Applied');
   await snap(c, 'applied');
+  await c.goto(url + '/insights');
+  await wait(c, 'Learning plan');
+  for (const width of [320, 390, 768, 1280]) {
+    await c.setViewportSize({ width, height: 850 });
+    await snap(c, 'progress');
+  }
+  await c.setViewportSize({ width: 390, height: 844 });
+  await c.goto(url + '/my-applications');
+  await wait(c, 'Applied');
   const r = (active = await page(1280, 860));
   await r.goto(url + '/login');
   await field(r, 'email', 'owner0@example.org');

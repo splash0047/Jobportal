@@ -30,20 +30,24 @@ test(
     const user = new ObjectId(),
       key = randomBytes(32);
     await from.collection('users').createIndex({ email: 1 }, { unique: true });
-    await from
-      .collection('users')
-      .insertOne({
-        _id: user,
-        email: 'private@example.org',
-        sessionVersion: 5,
-        digest: { enabled: true },
-        reset: { attempts: 2 },
-      });
+    await from.collection('users').insertOne({
+      _id: user,
+      email: 'private@example.org',
+      sessionVersion: 5,
+      digest: { enabled: true },
+      reset: { attempts: 2 },
+    });
     await from.collection('resumes').insertOne({ owner: user, pdf: Buffer.from('private pages') });
+    await require('../models/Job').init();
+    await from.collection('jobs').insertOne({ title: 'Apprentice', description: 'Engineering' });
     const file = await backup(from, key);
     assert(!file.includes('private@example.org'));
     await assert.rejects(restore(to, randomBytes(32), file));
-    assert.equal(await restore(to, key, file), 2);
+    assert.equal(await restore(to, key, file), 3);
+    assert.equal(
+      await to.collection('jobs').countDocuments({ $text: { $search: 'Apprentice' } }),
+      1,
+    );
     const account = await to.collection('users').findOne({ _id: user });
     assert.equal(account.sessionVersion, 6);
     assert(!account.digest && !account.reset);

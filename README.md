@@ -4,7 +4,7 @@ A candidate and recruiter application built with React, Express, MongoDB and Soc
 
 [Engineering review and remaining risks](docs/ENGINEERING_REVIEW.md) · [Candidate and recruiter guide](docs/USER_GUIDE.md)
 
- The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
+The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
 
 ## Production on Netlify
 
@@ -17,6 +17,15 @@ The production site runs the Express API with Atlas, first-party cookies and HTT
 WorkFlow imports India openings from [55 employer boards](backend/careers/boards.json) using Greenhouse, Lever and Ashby. Filter by city, company, skill, source, internship or experience. Follow a search to see new matches in Alerts. Apply opens the employer form. Select **I applied** after submitting to track an external application yourself. WorkFlow submissions and recruiter decisions remain separate.
 
 [Run with Docker Compose, configure feeds and test real application links](docs/CAREER_FEEDS.md)
+
+## Career tools
+
+- In **Profile**, add private academic details, experience, location and target role. Open a job to compare requirements with your profile. A missing or ambiguous requirement stays unknown. Check the employer page before deciding whether to apply.
+- Filter for off-campus programs and explicit graduation years. Full-text search uses indexed job fields and the available excerpt. Follow a standard search for alerts.
+- Open **My progress** for skills, learning priorities, recent and reopened roles, deadlines and application outcomes. It uses up to 2,000 recent matching listings. The response rate reflects current statuses including self-reported external ones.
+- Review résumé text locally against a job, switch stored versions and practice interview questions. Keyword coverage and text similarity are heuristics. WorkFlow keeps the three most recent page PDFs plus versions referenced by applications.
+- Report suspicious listings. Verified candidates can share structured outcomes for an employer. Small groups are suppressed, and self-reports are never proof that an employer made a particular decision.
+- In account settings, verify an inbox, export account data or delete the account. Password recovery requires configured mail. See [operations and backup drills](docs/OPERATIONS.md).
 
 ## At a glance
 

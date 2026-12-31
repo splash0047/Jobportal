@@ -62,7 +62,18 @@ export const portal = createApi({
         method: 'put',
         data: { completed },
       }),
-      invalidatesTags: ['Practice'],
+      async onQueryStarted({ id, completed }, { dispatch, queryFulfilled }) {
+        const change = dispatch(
+          portal.util.updateQueryData('practice', id, (draft) => {
+            draft.completed = completed;
+          }),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          change.undo();
+        }
+      },
     }),
     insights: build.query({
       query: () => '/career/dashboard',
@@ -90,7 +101,7 @@ export const portal = createApi({
         data: { code, token },
         publicRead: action === 'unsubscribe',
       }),
-      invalidatesTags: ['Email'],
+      invalidatesTags: ['Email', 'Account'],
     }),
     alerts: build.query({ query: () => '/career/alerts', providesTags: ['Alerts'] }),
     tracker: build.query({ query: () => '/career/tracker', providesTags: ['Tracker'] }),

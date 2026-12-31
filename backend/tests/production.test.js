@@ -233,11 +233,13 @@ test(
       known,
       await api('/account/forgot', 'POST', '', { email: 'unknown@example.org' }, 202),
     );
+    await api('/career/push', 'PUT', c, { subscription });
     const reset = messages.at(-1).text.match(/\d{8}/)[0];
     await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 204);
     await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 400);
     await api('/auth/me', 'GET', c, undefined, 401);
     const login = await api('/auth/login', 'POST', '', { email, password: fresh });
+    assert.equal((await api('/career/push', 'GET', login.cookie)).enabled, false);
     await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'NO' }, 400);
     await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'DELETE' }, 204);
     assert.equal(await User.findById(candidate._id), null);

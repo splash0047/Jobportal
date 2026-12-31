@@ -10,3 +10,10 @@ Use a trusted workstation, Node 22 and the backend dependencies. Restrict access
 4. Test each release with npm test using TEST_MONGO_URI on disposable MongoDB. The test covers independent rate-limit counters, wrong keys, empty-target enforcement, binary fidelity and unique indexes. A drill does not establish scheduled production backups.
 
 Atlas deployments use transactions for account deletion. Standalone development uses sequential removal. Users with legacy Cloudinary files need operator assistance. Do not use production credentials in tests.
+
+## Routine checks
+
+- Check /api/ready for release and configuration flags. Confirm deliveries separately with an authorized device and inbox. Never post credentials in a ticket.
+- Review /api/health/feeds and the moderator dashboard after each refresh cycle. Existing listings receive extracted requirements on successful reimport. The scheduler checks a limited batch of employer links. Two confirmed 404 or 410 responses hide a listing. Redirects and transient failures remain inconclusive.
+- Test browser flows from backend with npm run test:browser after building the frontend. Use a disposable MongoDB and a Chromium executable in CHROME_BIN.
+- Run node tests/load.cjs from backend with TEST_MONGO_URI pointing at localhost MongoDB. It creates and drops a separate random database. Set LOAD_LIVE=yes to read the public employer feeds. The 100 requests use six concurrent workers against the local API. This measures local performance only.

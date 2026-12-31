@@ -10,6 +10,8 @@ Set the following in the Netlify project environment for production only. Keep c
 - WORKFLOW_SESSION_SECRET must contain at least 32 random characters. Rotation invalidates existing sessions.
 - WORKFLOW_ORIGIN is the canonical HTTPS site origin without a trailing slash.
 - SMTP_HOST, SMTP_PORT, SMTP_EMAIL and SMTP_PASSWORD enable verification and digests. Use a verified sender and the provider's app password where required. Port 465 uses implicit TLS. Other ports require STARTTLS. FROM_EMAIL overrides the sender if the login is different. MAIL_DAILY_LIMIT can lower the shared verification and digest ceiling of 90 attempted sends per UTC day. Set it within the account's free allowance.
+- WORKFLOW_WEB_PUSH holds the JSON output of web-push generateVAPIDKeys. Generate it privately once. Rotation requires renewed browser subscriptions. Delivery requires HTTPS, a supported browser, notification permission and a followed search. Only one subscription is stored per account.
+- WORKFLOW_MODERATOR_SHA256 holds the lowercase SHA-256 hex digest of the normalized account email. Access to /moderation requires the matching address and inbox verification. Leave unset to disable access.
 
 Redeploy after changing variables. Check /api/ready for database connectivity and settings presence. A configured sender still needs an actual delivery test. Use a consenting test inbox. Follow a search, request the six-digit code under Alerts, confirm within ten minutes, and check for the next daily digest after new matching jobs arrive. Turn mail off in Alerts or use the unsubscribe link. Reading an in-app alert leaves the mail cursor unchanged.
 

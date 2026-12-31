@@ -124,7 +124,7 @@ router.post(
       !(await consume('reset', user, req.body.code, {
         $set: { password: encrypted, verifiedAt: new Date() },
         $inc: { sessionVersion: 1 },
-        $unset: { reset: 1, verification: 1, 'digest.codeHash': 1 },
+        $unset: { reset: 1, verification: 1, push: 1, 'digest.codeHash': 1 },
       }))
     )
       return invalid(res);
