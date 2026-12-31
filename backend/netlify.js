@@ -89,15 +89,28 @@ async function scheduled(event, context) {
   await connect();
   const { syncAll } = require('./careers/sync');
   const { runDigests } = require('./mail/digest');
-  const [feeds, mail] = await Promise.all([
+  const { checkLinks, deduplicate } = require('./careers/quality');
+  const [feeds, mail, push, checked] = await Promise.all([
     syncAll({ deadline: start + 19000 }),
     runDigests({ deadline: start + 15000, limit: 12 }),
+    require('./mail/push').runPush({ deadline: start + 15000 }),
+    checkLinks({ deadline: start + 15500 }).catch(() => -1),
   ]);
+  if (Date.now() < start + 18500 && feeds.length) await deduplicate();
+  if (mail.failed || push.failed || checked < 0)
+    await require('./models/Community').Incident.create({
+      kind: 'maintenance',
+      route: [mail.failed ? 'email' : '', push.failed ? 'push' : '', checked < 0 ? 'links' : '']
+        .filter(Boolean)
+        .join(' '),
+    });
   console.log(
     JSON.stringify({
       event: 'maintenance',
+      checked,
       feeds: feeds.filter((f) => f.status === 'ok').length,
       mail,
+      push,
     }),
   );
   return { statusCode: 200, body: '' };

@@ -80,9 +80,10 @@ async function upload(req, res) {
   const record = await Resume.create({
     owner: req.user._id,
     pdf,
+    label: typeof req.body.label === 'string' ? req.body.label.trim().slice(0, 60) : '',
     discardAfter: new Date(Date.now() + 86400000),
   });
-  const previous = await User.findOneAndUpdate(
+  await User.findOneAndUpdate(
     { _id: req.user._id },
     {
       $set: {
@@ -94,13 +95,20 @@ async function upload(req, res) {
     { returnDocument: 'before' },
   ).select('resumeAsset');
   await Resume.updateOne({ _id: record._id }, { $unset: { discardAfter: 1 } });
-  const old = previous?.resumeAsset;
-  if (
-    old?.resourceType === 'pages' &&
-    !(await Application.exists({ candidateId: req.user._id, 'resumeAsset.publicId': old.publicId }))
-  ) {
-    await Resume.updateOne(
-      { _id: old.publicId, owner: req.user._id },
+  // Keep three recent versions plus any version attached to an application.
+  const spare = await Resume.find({ owner: req.user._id, discardAfter: null })
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(3)
+    .select('_id')
+    .lean();
+  if (spare.length) {
+    const used = await Application.distinct('resumeAsset.publicId', { candidateId: req.user._id });
+    const current = await User.findById(req.user._id).select('resumeAsset');
+    const ids = spare
+      .map((s) => String(s._id))
+      .filter((id) => id !== current?.resumeAsset?.publicId && !used.includes(id));
+    await Resume.updateMany(
+      { _id: { $in: ids }, owner: req.user._id },
       { $set: { discardAfter: new Date(Date.now() + 86400000) } },
     );
   }
@@ -118,4 +126,40 @@ async function read(res, asset, owner) {
   if (!record) return res.status(404).json({ message: 'Résumé unavailable' });
   return res.set('Cache-Control', 'no-store').json({ pdf: record.pdf.toString('base64') });
 }
-module.exports = { upload, read, flatten };
+async function versions(req, res) {
+  const owner = req.user._id;
+  const [rows, apps] = await Promise.all([
+    Resume.find({ owner, discardAfter: null })
+      .select('label createdAt')
+      .sort({ createdAt: -1 })
+      .lean(),
+    Application.find({ candidateId: owner, 'resumeAsset.resourceType': 'pages' })
+      .select('resumeAsset.publicId status')
+      .lean(),
+  ]);
+  res.json(
+    rows.map((row) => {
+      const submitted = apps.filter((a) => a.resumeAsset.publicId === String(row._id));
+      return {
+        ...row,
+        current: req.user.resumeAsset?.publicId === String(row._id),
+        applications: submitted.length,
+        shortlisted: submitted.filter((a) => a.status === 'Shortlisted').length,
+      };
+    }),
+  );
+}
+async function activate(req, res) {
+  const item = await Resume.findOne({
+    _id: req.params.id,
+    owner: req.user._id,
+    discardAfter: null,
+  }).select('_id');
+  if (!item) return res.status(404).json({ message: 'Version not found.' });
+  await User.updateOne(
+    { _id: req.user._id },
+    { $set: { resumeAsset: { publicId: String(item._id), resourceType: 'pages' } } },
+  );
+  res.json({ active: true });
+}
+module.exports = { upload, read, flatten, versions, activate };

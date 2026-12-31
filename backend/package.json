@@ -33,7 +33,8 @@
     "nodemailer": "^10.0.10",
     "pdf-lib": "^1.17.1",
     "serverless-http": "^4.0.0",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "nodemon": "^3.0.3",

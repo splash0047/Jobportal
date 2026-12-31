@@ -29,11 +29,70 @@ export const portal = createApi({
       return { error: { status, message } };
     }
   },
-  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring', 'Alerts', 'Email', 'Tracker'],
+  tagTypes: [
+    'Practice',
+    'Community',
+    'Jobs',
+    'Saved',
+    'Applications',
+    'Account',
+    'Hiring',
+    'Alerts',
+    'Email',
+    'Tracker',
+  ],
   refetchOnMountOrArgChange: true,
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    ops: build.query({ query: () => '/community/ops', providesTags: ['Community'] }),
+    outcomes: build.query({
+      query: (id) => '/community/outcomes/' + id,
+      providesTags: ['Community'],
+    }),
+    community: build.mutation({
+      query: ({ method, path, data }) => ({ url: '/community/' + path, method, data }),
+      invalidatesTags: (_r, _e, arg) =>
+        arg.method === 'patch' ? ['Community', 'Jobs'] : ['Community'],
+    }),
+    practice: build.query({ query: (id) => '/career/practice/' + id, providesTags: ['Practice'] }),
+    setPractice: build.mutation({
+      query: ({ id, completed }) => ({
+        url: '/career/practice/' + id,
+        method: 'put',
+        data: { completed },
+      }),
+      async onQueryStarted({ id, completed }, { dispatch, queryFulfilled }) {
+        const change = dispatch(
+          portal.util.updateQueryData('practice', id, (draft) => {
+            draft.completed = completed;
+          }),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          change.undo();
+        }
+      },
+    }),
+    insights: build.query({
+      query: () => '/career/dashboard',
+      providesTags: ['Jobs', 'Account', 'Tracker', 'Applications'],
+    }),
+    versions: build.query({
+      query: () => '/resume/versions',
+      providesTags: ['Account', 'Applications'],
+    }),
+    activate: build.mutation({
+      query: (id) => ({ url: '/resume/versions/' + id, method: 'put' }),
+      invalidatesTags: ['Account'],
+    }),
+    fit: build.query({ query: (id) => '/career/fit/' + id, providesTags: ['Account', 'Jobs'] }),
+    push: build.query({ query: () => '/career/push', providesTags: ['Email'] }),
+    setPush: build.mutation({
+      query: (data) => ({ url: '/career/push', method: data ? 'put' : 'delete', data }),
+      invalidatesTags: ['Email'],
+    }),
     email: build.query({ query: () => '/email', providesTags: ['Email'] }),
     emailChange: build.mutation({
       query: ({ action, code, token }) => ({
@@ -42,7 +101,7 @@ export const portal = createApi({
         data: { code, token },
         publicRead: action === 'unsubscribe',
       }),
-      invalidatesTags: ['Email'],
+      invalidatesTags: ['Email', 'Account'],
     }),
     alerts: build.query({ query: () => '/career/alerts', providesTags: ['Alerts'] }),
     tracker: build.query({ query: () => '/career/tracker', providesTags: ['Tracker'] }),

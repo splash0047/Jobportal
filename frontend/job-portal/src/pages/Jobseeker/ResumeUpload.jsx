@@ -17,6 +17,7 @@ export default function ResumeUpload({ user, onSkills }) {
       prepare(true);
       try {
         data = await (await import('../../services/resumePages')).resumePages(file);
+        data.label = form.elements.versionLabel.value;
       } catch (err) {
         toast.error(
           err.message.startsWith('Use a résumé') || err.message.startsWith('The rendered')
@@ -68,6 +69,12 @@ export default function ResumeUpload({ user, onSkills }) {
           }}
         />
       </label>
+      {user.resumeMode === 'pages' && (
+        <label>
+          Version name (optional)
+          <input name="versionLabel" maxLength={60} placeholder="Backend roles" />
+        </label>
+      )}
       {tooBig && <p className="error">Choose a PDF smaller than 5 MB.</p>}
       <button disabled={preparing || !file || tooBig || result.isLoading} className="btn">
         {preparing ? 'Preparing…' : result.isLoading ? 'Uploading…' : 'Upload résumé'}

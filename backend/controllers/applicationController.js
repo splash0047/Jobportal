@@ -16,7 +16,7 @@ const applyForJob = async (req, res) => {
 
   // Check if job exists
   const job = await Job.findById(jobId);
-  if (!job) {
+  if (!job || job.hiddenAt) {
     return res.status(404).json({ message: 'Job not found' });
   }
 

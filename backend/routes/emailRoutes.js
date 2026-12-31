@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { randomInt, randomBytes, randomUUID, createHmac } = require('node:crypto');
-const { rateLimit } = require('express-rate-limit');
+const { limit } = require('../middleware/limits');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const handle = require('../middleware/asyncHandler');
 const User = require('../models/User');
@@ -39,7 +39,7 @@ router.delete(
 );
 router.post(
   '/request',
-  rateLimit({ windowMs: 3600000, limit: 6, standardHeaders: 'draft-7', legacyHeaders: false }),
+  limit('digest', 6, 3600000),
   handle(async (req, res) => {
     if (!mail.provider())
       return res.status(503).json({ message: 'Email delivery is not configured.' });
@@ -110,6 +110,7 @@ router.post(
       { ...pending, 'digest.codeHash': hash(id, code) },
       {
         $set: {
+          verifiedAt: now,
           digest: {
             enabled: true,
             stop: randomBytes(32).toString('hex'),

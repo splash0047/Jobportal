@@ -8,6 +8,9 @@ const Application = require('../models/Application');
 
 const available = () => ({
   closedAt: null,
+  hiddenAt: null,
+  duplicateOf: null,
+  'linkCheck.failures': { $not: { $gte: 2 } },
   $and: [{ $or: [{ external: null }, { 'external.expiresAt': { $gt: new Date() } }] }],
 });
 function present(job) {
@@ -31,7 +34,11 @@ const getSavedJobs = async (req, res) => {
     select: '-applicants',
     populate: { path: 'recruiterId', select: 'name companyProfile' },
   });
-  res.json((user?.savedJobs || []).filter(Boolean).map(present));
+  res.json(
+    (user?.savedJobs || [])
+      .filter((j) => j && !j.hiddenAt && !(j.linkCheck?.failures >= 2))
+      .map(present),
+  );
 };
 
 const saveJob = async (req, res) => {
@@ -40,7 +47,8 @@ const saveJob = async (req, res) => {
   const job = await Job.findById(req.params.id)
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
-  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (!job || job.hiddenAt || job.linkCheck?.failures >= 2)
+    return res.status(404).json({ message: 'Job not found' });
   if (present(job).closedAt) return res.status(409).json({ message: 'This job is closed' });
   await User.updateOne({ _id: req.user._id }, { $addToSet: { savedJobs: job._id } });
   res.json(job);
@@ -59,7 +67,7 @@ const unsaveJob = async (req, res) => {
 const getRecommendedJobs = async (req, res) => {
   const skills = req.user.profile?.skills || [];
   if (!skills.length) return res.json([]);
-  const jobs = await Job.find({ closedAt: null, external: null })
+  const jobs = await Job.find({ closedAt: null, hiddenAt: null, external: null })
     .select('-applicants')
     .sort({ createdAt: -1, _id: -1 })
     .limit(250)
@@ -86,6 +94,9 @@ const createJob = async (req, res) => {
   const job = await Job.create({
     title,
     description,
+    feeWarning: require('../careers/quality').feeWarning(description),
+    drives: require('../careers/drives')(title, type, description),
+    criteria: require('../careers/fit').extract(description),
     eligibility: eligibility(title, type, description),
     skillsRequired: uniqueSkills(skillsRequired),
     location,
@@ -100,7 +111,20 @@ const createJob = async (req, res) => {
 // @desc    Get all jobs
 // @route   GET /api/jobs
 // @access  Public
-async function jobFilter({ q, location, skill, days, paid, type, source, level }) {
+async function jobFilter({
+  q,
+  location,
+  skill,
+  days,
+  paid,
+  type,
+  source,
+  level,
+  drive,
+  batch,
+  time,
+  full,
+}) {
   const literal = (value) => ({
     $regex: value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     $options: 'i',
@@ -108,7 +132,14 @@ async function jobFilter({ q, location, skill, days, paid, type, source, level }
   const filter = available();
   if (source === 'WorkFlow') filter.external = null;
   else if (source) filter['external.provider'] = source;
-  if (q) {
+  if (drive) filter['drives.tag'] = drive === 'all' ? { $exists: true } : drive;
+  if (batch) filter.criteria = { $elemMatch: { key: 'year', values: batch } };
+  if (time === 'hour') filter.firstSeenAt = { $gt: new Date(Date.now() - 3600000) };
+  if (time === 'deadline')
+    filter['external.deadline'] = { $gt: new Date(), $lte: new Date(Date.now() + 7 * 86400000) };
+  if (time === 'reopened') filter.reopenedAt = { $gt: new Date(Date.now() - 7 * 86400000) };
+  if (q && full) filter.$text = { $search: q };
+  else if (q) {
     const term = literal(q);
     const employers = await User.distinct('_id', {
       role: 'recruiter',
@@ -234,7 +265,8 @@ const getJobById = async (req, res) => {
   const job = await Job.findById(req.params.id)
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
-  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (!job || job.hiddenAt || job.linkCheck?.failures >= 2)
+    return res.status(404).json({ message: 'Job not found' });
   res.json(present(job));
 };
 

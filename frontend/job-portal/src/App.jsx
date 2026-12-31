@@ -8,12 +8,15 @@ import Header from './components/Header';
 import { QueryState } from './components/UI';
 import Board from './pages/Jobseeker/JobSeekerDashboard';
 
+const Operations = lazy(() => import('./pages/Community').then((m) => ({ default: m.Operations })));
+const Insights = lazy(() => import('./pages/Jobseeker/Insights'));
 const Alerts = lazy(() =>
   import('./pages/Jobseeker/CareerTools').then((m) => ({ default: m.Alerts })),
 );
 const Unsubscribe = lazy(() =>
   import('./pages/Jobseeker/EmailAlerts').then((m) => ({ default: m.Unsubscribe })),
 );
+const Recovery = lazy(() => import('./pages/Auth/Security').then((m) => ({ default: m.Recovery })));
 const Auth = lazy(() => import('./pages/Auth/Login'));
 const Details = lazy(() => import('./pages/Jobseeker/Jobdetails'));
 const Saved = lazy(() => import('./pages/Jobseeker/SavedJobs'));
@@ -58,6 +61,8 @@ function Portal() {
             }
           >
             <Routes>
+              {user?.moderator && <Route path="/moderation" element={<Operations />} />}
+              {!publicBoard && <Route path="/recover" element={<Recovery />} />}
               {!publicBoard && <Route path="/unsubscribe" element={<Unsubscribe />} />}
               {['/', '/find-jobs'].map((path) => (
                 <Route key={path} path={path} element={<Board user={user} />} />
@@ -76,6 +81,7 @@ function Portal() {
                 <Route path="/my-applications" element={<Tracker user={user} />} />
               </Route>
               <Route element={<Guard role="candidate" user={user} />}>
+                <Route path="/insights" element={<Insights user={user} />} />
                 <Route path="/saved-jobs" element={<Saved user={user} />} />
 
                 <Route path="/profile" element={<Profile user={user} />} />

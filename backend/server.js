@@ -10,7 +10,7 @@ const mongoose = require('mongoose');
 const User = require('./models/User');
 const Message = require('./models/Message');
 const canChat = require('./utils/chatAccess');
-const { rateLimit } = require('express-rate-limit');
+const { limit } = require('./middleware/limits');
 
 // Load env vars
 dotenv.config();
@@ -113,36 +113,22 @@ app.get('/ready', (req, res) =>
     status: mongoose.connection.readyState === 1 ? 'ready' : 'database unavailable',
   }),
 );
-app.use(
-  '/api/auth/login',
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 20,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-  }),
-);
-app.use(
-  '/api/auth/register',
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-  }),
-);
+app.use('/api/auth/login', limit('login', 20));
+app.use('/api/auth/register', limit('register', 10));
 
 // Routes
 app.get('/api/ready', async (req, res) => {
   const ready = mongoose.connection.readyState === 1;
-  res
-    .status(ready ? 200 : 503)
-    .json({
-      ready,
-      emailConfigured: !!require('./mail/delivery').provider(),
-      resume: process.env.RESUME_UPLOADS || 'cloudinary',
-    });
+  res.status(ready ? 200 : 503).json({
+    ready,
+    release: 'career-intelligence-1',
+    pushConfigured: Boolean(process.env.WORKFLOW_WEB_PUSH),
+    emailConfigured: !!require('./mail/delivery').provider(),
+    resume: process.env.RESUME_UPLOADS || 'cloudinary',
+  });
 });
+app.use('/api/community', require('./routes/community').router);
+app.use('/api/account', require('./routes/account'));
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/email', require('./routes/emailRoutes'));
 app.use('/api/career', require('./routes/careerRoutes'));
@@ -152,15 +138,7 @@ if (process.env.RESUME_UPLOADS === 'off') {
     res.status(503).json({ message: 'Resume storage is disabled on this deployment.' }),
   );
 }
-app.use(
-  '/api/resume/upload',
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 15,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-  }),
-);
+app.use('/api/resume/upload', limit('upload', 15));
 app.use('/api/resume', require('./routes/resumeRoutes'));
 app.use('/api/applications', require('./routes/applicationRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));
@@ -181,6 +159,14 @@ app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large')
     return res.status(413).json({ message: 'Request too large' });
   if (error.code === 11000) return res.status(409).json({ message: 'Record already exists' });
+  if (mongoose.connection.readyState === 1)
+    require('./models/Community')
+      .Incident.create({
+        kind: 'request',
+        route: req.method + ' ' + (req.route?.path || 'api'),
+        requestId: res.get('X-Request-Id'),
+      })
+      .catch(() => {});
   console.error('Request failed:', req.method, req.route?.path, error.name, error.code);
   res.status(500).json({ message: 'Internal server error' });
 });

@@ -31,7 +31,8 @@ async function encode(bytes) {
     binary += String.fromCharCode(...compressed.subarray(i, i + 16384));
   return btoa(binary);
 }
-export async function resumePages(file) {
+export async function resumePages(file, inspect = false) {
+  if (!file || file.size > 5 * 1024 * 1024) throw Error('Use a PDF up to 5 MB.');
   const task = getDocument({
     data: await file.arrayBuffer(),
     isEvalSupported: false,
@@ -47,6 +48,12 @@ export async function resumePages(file) {
     if (pdf.numPages > 5) throw Error('Use a résumé with up to five pages.');
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
+      if (inspect) {
+        const content = await page.getTextContent();
+        text += content.items.map((item) => item.str + (item.hasEOL ? '\n' : ' ')).join('') + '\n';
+        page.cleanup();
+        continue;
+      }
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: 1500 / Math.max(base.width, base.height) });
       const canvas = document.createElement('canvas');
@@ -69,6 +76,7 @@ export async function resumePages(file) {
       text += ' ' + (await page.getTextContent()).items.map((item) => item.str).join(' ');
       page.cleanup();
     }
+    if (inspect) return text.slice(0, 80000);
     return {
       pages,
       skills: skills.filter((s) =>

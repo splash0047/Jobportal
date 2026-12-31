@@ -56,7 +56,7 @@ test(
       assert.equal(result.statusCode, expected, path + ' ' + result.body?.slice(0, 100));
       const body = result.body ? JSON.parse(result.body) : {};
       const cookies = result.multiValueHeaders?.['set-cookie'] || result.headers?.['set-cookie'];
-      if (cookies && expected === 201) {
+      if (cookies && [200, 201].includes(expected)) {
         assert.match(String(cookies), /HttpOnly; Secure; SameSite=Lax/);
         body.cookie = String(cookies).split(';')[0];
       }
@@ -91,6 +91,19 @@ test(
     await api('/email/confirm', 'POST', c, { code });
     await api('/email/confirm', 'POST', c, { code }, 400);
     assert.equal((await api('/email', 'GET', c)).enabled, true);
+    process.env.WORKFLOW_WEB_PUSH = JSON.stringify(require('web-push').generateVAPIDKeys());
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      keys: { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) },
+    };
+    await api(
+      '/career/push',
+      'PUT',
+      c,
+      { subscription: { ...subscription, endpoint: 'http://localhost/test' } },
+      400,
+    );
+    await api('/career/push', 'PUT', c, { subscription });
     const post = (title, skillsRequired) =>
       api(
         '/jobs',
@@ -128,12 +141,48 @@ test(
     });
     assert.equal((await api('/resume/applications/' + app._id, 'GET', r)).pdf, original.pdf);
     await api('/resume/applications/' + app._id, 'GET', stranger.cookie, undefined, 404);
+    const versions = await api('/resume/versions', 'GET', c);
+    assert.equal(versions.length, 2);
+    const used = versions.find((v) => v.applications === 1);
+    assert(!used.current);
+    await api('/resume/versions/' + used._id, 'GET', r, undefined, 403);
+    await api('/resume/versions/' + used._id, 'PUT', c, {});
+    assert.equal((await api('/resume/mine', 'GET', c)).pdf, original.pdf);
+    await api('/auth/me', 'PATCH', c, { preferences: { cgpa: 11 } }, 400);
+    const profile = await api('/auth/me', 'PATCH', c, {
+      preferences: { cgpa: 7.5, year: 2027, backlogs: 0, location: 'Pune' },
+    });
+    assert.equal(profile.preferences.year, 2027);
+    const fit = await api('/career/fit/' + job._id, 'GET', c);
+    assert(fit.place);
+    assert.equal(fit.coverage, 100);
+
     await api('/chat/' + candidate._id, 'POST', stranger.cookie, { message: 'hello' }, 403);
     await api('/chat/' + candidate._id, 'POST', r, { message: 'Interview tomorrow?' }, 201);
     assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');
     const [alert] = await api('/career/alerts', 'GET', c);
     await api('/career/alerts/' + alert._id, 'PATCH', c, {});
+    await api('/career/practice/' + job._id, 'PUT', c, { completed: ['research', 'technical'] });
+    assert.equal((await api('/career/practice/' + job._id, 'GET', c)).completed.length, 2);
+    await api('/career/practice/' + job._id, 'GET', r, undefined, 403);
+    assert.equal((await api('/jobs?full=1&q=workflows&limit=12')).total, 2);
+    assert.equal((await api('/jobs?time=hour&limit=12')).total, 2);
+    assert.equal((await api('/jobs?drive=all&limit=12')).total, 0);
+    await api('/jobs?drive=invalid', 'GET', '', undefined, 400);
+    const dashboard = await api('/career/dashboard', 'GET', c);
+    assert.equal(dashboard.activity.applications, 1);
+    assert.equal(dashboard.size, 2);
+    assert.equal(dashboard.gaps[0].skill, 'Sales');
+    assert.equal(dashboard.gaps[0].oneAway, 1);
+    await api('/career/dashboard', 'GET', r, undefined, 403);
+    const { runPush } = require('../mail/push');
+    const sent = [];
+    const send = async (sub, body) => sent.push(JSON.parse(body));
     const due = new Date(Date.now() + 86400001);
+    await Promise.all([runPush({ send, now: due }), runPush({ send, now: due })]);
+    assert.deepEqual(sent, [{ count: 1, more: false }]);
+    await api('/career/push', 'DELETE', c, undefined, 204);
+    assert.equal((await api('/career/push', 'GET', c)).enabled, false);
     const fail = await runDigests({
       now: due,
       send: async () => {
@@ -154,7 +203,52 @@ test(
     assert.equal((await api('/email', 'GET', c)).enabled, false);
     assert.equal((await User.findById(candidate._id)).alerts.length, 2);
     assert.equal(await Job.countDocuments(), 2);
-    await api('/auth/logout', 'POST', c, {}, 204);
+    const exported = await api('/account/export', 'GET', c);
+    assert.equal(exported.email, candidate.email);
+    assert(!/password|codeHash|sessionVersion|publicId|stop":/.test(JSON.stringify(exported)));
+    process.env.WORKFLOW_MODERATOR_SHA256 = require('node:crypto')
+      .createHash('sha256')
+      .update(owner.email)
+      .digest('hex');
+    await api('/community/ops', 'GET', r, undefined, 403);
+    await api('/community/reports/' + job._id, 'POST', c, { reason: 'Expired opening' }, 201);
+    await api('/account/verify', 'POST', r, {});
+    const verify = messages.at(-1).text.match(/\d{8}/)[0];
+    await api('/account/confirm', 'POST', r, { code: verify });
+    await api('/account/confirm', 'POST', r, { code: verify }, 400);
+    assert((await api('/auth/me', 'GET', r)).verified);
+    await api('/community/ops', 'GET', c, undefined, 403);
+    const ops = await api('/community/ops', 'GET', r);
+    assert.equal(ops.reports.length, 1);
+    assert(!ops.reports[0].owner);
+    await api('/community/reports/' + ops.reports[0]._id, 'PATCH', r, { action: 'hide' });
+    await api('/jobs/' + job._id, 'GET', '', undefined, 404);
+    assert.equal((await api('/jobs?limit=12')).total, 1);
+    await api('/community/restore/' + job._id, 'PATCH', r, {}, 204);
+    await api('/jobs/' + job._id);
+    const fresh = randomUUID(),
+      email = candidate.email;
+    const known = await api('/account/forgot', 'POST', '', { email }, 202);
+    assert.deepEqual(
+      known,
+      await api('/account/forgot', 'POST', '', { email: 'unknown@example.org' }, 202),
+    );
+    await api('/career/push', 'PUT', c, { subscription });
+    const reset = messages.at(-1).text.match(/\d{8}/)[0];
+    await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 204);
+    await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 400);
+    await api('/auth/me', 'GET', c, undefined, 401);
+    const login = await api('/auth/login', 'POST', '', { email, password: fresh });
+    assert.equal((await api('/career/push', 'GET', login.cookie)).enabled, false);
+    await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'NO' }, 400);
+    await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'DELETE' }, 204);
+    assert.equal(await User.findById(candidate._id), null);
+    assert.equal(await require('../models/Resume').countDocuments(), 0);
+    assert.equal(await require('../models/Application').countDocuments(), 0);
+    assert.equal(await require('../models/Message').countDocuments(), 0);
+    assert.equal(await Job.countDocuments(), 2);
+    await api('/auth/logout', 'POST', r, {}, 204);
+    await api('/auth/me', 'GET', r, undefined, 401);
     await api('/auth/me', 'GET', c, undefined, 401);
   },
 );

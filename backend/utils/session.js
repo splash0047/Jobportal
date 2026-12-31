@@ -19,9 +19,12 @@ function authenticate(req, res, user, sessionVersion) {
 
 async function clearSession(req, res) {
   await require('../models/User').updateOne({ _id: req.user._id }, { $inc: { sessionVersion: 1 } });
+  endSession(req, res);
+}
+function endSession(req, res) {
   req.app.get('io').in(String(req.user._id)).disconnectSockets(true);
   res.clearCookie(cookieName, options());
   res.sendStatus(204);
 }
 
-module.exports = { cookieName, authenticate, clearSession };
+module.exports = { cookieName, authenticate, clearSession, endSession };

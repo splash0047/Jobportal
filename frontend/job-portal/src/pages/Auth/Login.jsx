@@ -93,6 +93,11 @@ export default function Auth({ signup, user }) {
           />
           {signup && <small>At least 8 characters, up to 72 bytes.</small>}
         </div>
+        {!signup && (
+          <Link className="text" to="/recover">
+            Forgot password?
+          </Link>
+        )}
         <FormError error={sessionError || result.error} />
         <button className="btn" disabled={result.isLoading || checking}>
           {result.isLoading ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
