@@ -22,3 +22,7 @@ Redeploy after changing variables. Check /api/ready for database connectivity an
 - Netlify uses short-lived functions and a shared database. Chat polls while open. Monitor free usage, connections and Atlas storage, especially as résumé volume grows. Keep automatic paid upgrades disabled.
 - The browser renders up to five PDF pages locally and extracts known skills. The server accepts bounded RGB data, rebuilds a private image-only PDF and keeps the version used for each application. Links and selectable text are lost. The original file stays on the device. A candidate and the recruiter assigned to their application can access the relevant copy.
 - Run npm test in backend with TEST_MONGO_URI pointing at a disposable MongoDB. The production adapter test uses isolated data and intercepts outgoing mail. Never use the production database for this suite.
+
+## Build selection
+
+Netlify invokes netlify/ignore.sh from frontend/job-portal. It compares the cached and incoming commits across both application directories and the root Netlify configuration. A missing baseline, a failed comparison or a rebuild of the same commit runs the build. Confirm the production deploy's commit matches main after a release. A skipped build can report a successful GitHub status.
