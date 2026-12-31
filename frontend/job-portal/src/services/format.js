@@ -1,6 +1,6 @@
 export const types = ['Full-time', 'Part-time', 'Contract', 'Internship'];
 export const company = (job) =>
-  job.recruiterId?.companyProfile?.name || job.recruiterId?.name || 'Employer';
+  job.external?.company || job.recruiterId?.companyProfile?.name || job.recruiterId?.name || 'Employer';
 export const date = (value) =>
   new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export function age(value) {

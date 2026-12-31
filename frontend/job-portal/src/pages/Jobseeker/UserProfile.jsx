@@ -61,7 +61,13 @@ export default function Profile({ user }) {
             Save profile
           </button>
         </form>
-        <ResumeUpload user={user} onSkills={merge} />
+        {user.resumeEnabled === false ? (
+          <p className="panel pad">
+            Résumé storage is disabled. You can still save jobs and apply on employer sites.
+          </p>
+        ) : (
+          <ResumeUpload user={user} onSkills={merge} />
+        )}
       </div>
     </Page>
   );

@@ -7,8 +7,8 @@ const options = () => ({
   httpOnly: true,
 });
 
-function authenticate(req, res, user) {
-  const token = generateToken(user._id);
+function authenticate(req, res, user, sessionVersion) {
+  const token = generateToken(user._id, sessionVersion);
   if (req.get('X-Session-Mode') === 'cookie') {
     res.cookie(cookieName, token, { ...options(), maxAge: 8 * 60 * 60 * 1000 });
     return res.json(user);
@@ -17,7 +17,9 @@ function authenticate(req, res, user) {
   return res.json({ ...user, token });
 }
 
-function clearSession(_req, res) {
+async function clearSession(req, res) {
+  await require('../models/User').updateOne({ _id: req.user._id }, { $inc: { sessionVersion: 1 } });
+  req.app.get('io').in(String(req.user._id)).disconnectSockets(true);
   res.clearCookie(cookieName, options());
   res.sendStatus(204);
 }

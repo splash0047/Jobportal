@@ -10,7 +10,7 @@ Base URL: `http://localhost:5000/api`. Send `Authorization: Bearer <JWT>` on pro
 | PATCH | `/auth/me` | JWT | Candidate `bio` and/or `skills` (up to 60 strings), or recruiter `name`, `website`, `description`, `location` |
 | GET | `/jobs` | Public | Open listings. Pass `limit` for a cursor page. See below. |
 | GET | `/jobs/:id` | Public | One job |
-| GET | `/jobs/recommended` | Candidate | Top 20 positive matches among the newest 250 open jobs |
+| GET | `/jobs/recommended` | Candidate | Top 20 positive matches among the newest 250 open WorkFlow jobs |
 | GET | `/jobs/myjobs` | Recruiter | Own listings with applicantCount, pendingCount and closedAt |
 | GET | `/jobs/stats` | Recruiter | Live counts of jobs, applicants and shortlisted applicants |
 | GET | `/jobs/saved` | Candidate | Saved job list |
@@ -18,7 +18,7 @@ Base URL: `http://localhost:5000/api`. Send `Authorization: Bearer <JWT>` on pro
 | POST | `/jobs` | Recruiter | `title`, `description`, `location`, nonempty `skillsRequired`; optional `salary`, `type` |
 | PATCH | `/jobs/:id` | Job owner | `status` is `open` or `closed`. Closed listings remain accessible by link. |
 | DELETE | `/jobs/:id` | Job owner | Compatibility alias for closing intake |
-| POST | `/auth/logout` | Cookie session | Clear the browser cookie |
+| POST | `/auth/logout` | Authenticated | Revoke all account sessions and clear the cookie |
 | POST | `/applications` | Candidate | `jobId`; copies the candidate's private resume asset; duplicate `(jobId, candidateId)` rejected |
 | GET | `/applications/my` | Candidate | Applications and recruiter name |
 | GET | `/applications/job/:jobId` | Job owner | Candidate details for this recruiter's job |
@@ -31,11 +31,15 @@ Base URL: `http://localhost:5000/api`. Send `Authorization: Bearer <JWT>` on pro
 
 `GET /health` and `GET /ready` are served at the Express root (outside `/api`); readiness requires MongoDB. The upload scans the PDF when configured, stores it as an authenticated Cloudinary asset, then attempts parsing. When parsing fails, `fileParams` is `null` and `parsingAvailable` is `false`. The API does not return permanent resume URLs. Legacy public resumes require reupload; signed links expire after five minutes.
 
+`GET /health/feeds` exposes public board statuses and counts. A degraded sync returns 503 independently of database readiness.
+
+External jobs include `external.company`, `provider`, `postingId`, `applyUrl`, `topics`, `checkedAt`, `publishedAt` and `expiresAt` inside the external object. A closed detail remains readable. POST /applications returns 409 for external jobs. With RESUME_UPLOADS=off, resume routes and internal application submission return 503.
+
 ## Web sessions and search
 
 Send `X-Session-Mode: cookie` with credentials on browser requests, including registration and login. The API sets an HttpOnly SameSite=Lax cookie (Secure in production) and omits the JWT from the JSON body. Cookie writes require an approved Origin. Default API clients receive a bearer token. Both expire after eight hours.
 
-`GET /jobs?limit=12&q=react&location=Pune&type=Full-time,Contract&days=7&paid=1` returns `{items,total,next}`. Send the returned cursor as `after` with identical filters. Reset it when filters change. Limits are 1–50. Sort by `newest` (default) or `oldest`. The optional `q` searches title, company name and required skills. `skill` narrows required skills separately. Allowed posting ages are 1, 7 and 30 days. `paid=1` checks for a nonblank salary field. Without limit or cursor the legacy array response is capped at 25. Fetch descriptions from the job detail route.
+`GET /jobs?limit=12&q=react&location=Pune&type=Full-time,Contract&days=7&paid=1` returns `{items,total,next,providers,unavailable,refreshing}`. Send the returned cursor as `after` with identical filters. Reset it when filters change. Limits are 1–50. Sort by `newest` (default) or `oldest`. The optional `q` searches title, company name and required skills. `skill` narrows required skills separately. For external jobs both searches check skill mentions. Filter by `source=Greenhouse`, `Lever`, `Ashby`, `Jooble` or `WorkFlow`. Allowed posting ages are 1, 7 and 30 days. `paid=1` checks for a nonblank salary field. Without limit or cursor the legacy array response is capped at 25. Fetch descriptions from the job detail route.
 
 ## Socket.io
 

@@ -23,13 +23,36 @@ const jobSchema = mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['Full-time', 'Part-time', 'Contract', 'Internship'],
+      enum: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Unspecified'],
       default: 'Full-time',
     },
     recruiterId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true,
+      required: function () {
+        return !this.external;
+      },
       ref: 'User',
+    },
+    external: {
+      type: new mongoose.Schema(
+        {
+          key: { type: String, required: true },
+          provider: { type: String, enum: ['Greenhouse', 'Lever', 'Ashby', 'Jooble'], required: true },
+          board: String,
+          postingId: String,
+          company: { type: String, required: true },
+          applyUrl: { type: String, required: true },
+          publishedAt: Date,
+          checkedAt: Date,
+          expiresAt: Date,
+          deadline: Date,
+          missingSince: Date,
+          topics: [String],
+          workplace: String,
+        },
+        { _id: false },
+      ),
+      default: undefined,
     },
     closedAt: { type: Date, default: null },
   },
@@ -38,6 +61,11 @@ const jobSchema = mongoose.Schema(
   },
 );
 
+jobSchema.index(
+  { 'external.key': 1 },
+  { unique: true, partialFilterExpression: { 'external.key': { $type: 'string' } } },
+);
+jobSchema.index({ 'external.provider': 1, 'external.board': 1, closedAt: 1 });
 jobSchema.index({ closedAt: 1, createdAt: -1, _id: -1 });
 jobSchema.index({ recruiterId: 1, createdAt: -1 });
 

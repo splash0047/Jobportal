@@ -1,4 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
+import { publicBoard, previewRequest } from '../services/publicBoard';
 import API from '../services/api';
 
 export const portal = createApi({
@@ -6,7 +7,11 @@ export const portal = createApi({
   baseQuery: async (request, { signal }) => {
     try {
       const options = typeof request === 'string' ? { url: request } : request;
-      const { data } = await API.request({ ...options, signal });
+      if (publicBoard && !options.publicRead)
+        return { error: { message: 'Accounts are disabled in this preview.' } };
+      const { data } = publicBoard
+        ? await previewRequest(options, signal)
+        : await API.request({ ...options, signal });
       if (
         options.url === '/jobs' &&
         options.params &&

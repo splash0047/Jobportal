@@ -1,0 +1,53 @@
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    networks: [database]
+    volumes: [data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo:27017/workflow
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a long random secret}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5000}
+      CAREER_BOARDS: ${CAREER_BOARDS:-}
+      CAREER_SYNC: ${CAREER_SYNC:-on}
+      CAREER_SYNC_MINUTES: ${CAREER_SYNC_MINUTES:-60}
+      JOOBLE_IN_KEY: ${JOOBLE_IN_KEY:-}
+      RESUME_UPLOADS: ${RESUME_UPLOADS:-off}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      AI_SERVICE_URL: http://parser:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+    networks: [default, database]
+    volumes: [signatures:/var/lib/clamav:ro]
+    ports: ["127.0.0.1:5000:5000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  parser:
+    profiles: [parser]
+    build: ./ai-service
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+    networks: [database]
+networks:
+  database:
+    internal: true
+volumes:
+  data:
+  signatures:

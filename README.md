@@ -6,12 +6,18 @@ A candidate and recruiter application built with React, Express, MongoDB and Soc
 
  The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
 
+## Find real openings
+
+WorkFlow imports India openings from DoorDash India, NICE, Zeta and OpenGov using Greenhouse, Lever and Ashby. Search by company, location, keyword or source. Apply opens the specific employer form. Saved jobs remain accessible after closure. WorkFlow tracks submissions for jobs posted directly on this platform.
+
+[Run with Docker Compose, configure feeds and test real application links](docs/CAREER_FEEDS.md)
+
 ## At a glance
 
 | Area | Stack | Responsibility |
 | --- | --- | --- |
 | Web | React 19, Vite, Redux Toolkit, React Router, RTK Query, Lucide, CSS | Candidate and recruiter screens; route-level code splitting |
-| API | Node 20, Express 4, Mongoose, Socket.IO | JWT authentication, ownership checks, jobs, applications, chat and PDF upload |
+| API | Node 22, Express 4, Mongoose, Socket.IO | JWT authentication, ownership checks, jobs, applications, chat and PDF upload |
 | Data | MongoDB | Users, jobs, applications and messages |
 | Resume storage | Cloudinary authenticated assets | PDFs accessible through short-lived signed download links |
 | Extraction | Python 3.12, FastAPI, PDFMiner | Optional skill and contact extraction behind a shared service token |
@@ -41,9 +47,9 @@ The API owns authorization. The frontend is never trusted to supply a candidate 
 
 ## Local development
 
-**Prerequisites:** Node.js 20.19+ (22 LTS recommended), npm, Python 3.12, a running MongoDB instance and a Cloudinary account. ClamAV is optional for local experiments, but mandatory for production uploads. Use your own credentials; do not reuse values exposed in old Git commits.
+**Prerequisites:** Node.js 20.19+ (22 LTS recommended), npm, Python 3.12, a running MongoDB instance and optionally a Cloudinary account for uploads. ClamAV is optional for local experiments, but mandatory for production uploads. Use your own credentials; do not reuse values exposed in old Git commits.
 
-1. Create `backend/.env` from [`backend/.env.example`](backend/.env.example). Set `MONGO_URI`, a random `JWT_SECRET` of at least 32 characters, `CLIENT_ORIGIN=http://localhost:5173`, and Cloudinary credentials. For parsing, set `AI_SERVICE_URL=http://localhost:8000` and a distinct random `AI_SERVICE_TOKEN`.
+1. Create `backend/.env` from [`backend/.env.example`](backend/.env.example). Set `MONGO_URI`, a random `JWT_SECRET` of at least 32 characters, `CLIENT_ORIGIN=http://localhost:5173`, and leave `RESUME_UPLOADS=off` for discovery only. Set it to `on` with Cloudinary credentials and scanning to enable résumés. For parsing, set `AI_SERVICE_URL=http://localhost:8000` and a distinct random `AI_SERVICE_TOKEN`.
 2. Create `ai-service/.env` from [`ai-service/.env.example`](ai-service/.env.example), with the **same** `AI_SERVICE_TOKEN`. FastAPI does not automatically read this file: export it in the shell before starting Uvicorn.
 3. Start the three processes in separate terminals from the repository root:
 
@@ -133,10 +139,10 @@ Run these commands from the repository root. CI executes these checks on pushes 
 ## Production checklist
 
 - **Rotate historical credentials.** An older commit included `backend/.env`. Rotate MongoDB, JWT, Cloudinary and SMTP credentials in the relevant accounts. Deleting or rewriting Git history alone cannot revoke them. The repository cannot perform rotations on your behalf.
-- **Provision a scanner.** Install `clamscan`, keep signatures current with `freshclam` and set `CLAMSCAN_COMMAND` on the API host. Production uploads reject files if scanning is unavailable or detects malware. The included `render.yaml` is only a deployment starting point: a bare Node host without ClamAV will not accept uploads.
+- **Provision a scanner.** Install `clamscan`, keep signatures current with `freshclam` and set `CLAMSCAN_COMMAND` on the API host. Production uploads reject files if scanning is unavailable or detects malware. The Render blueprint starts with uploads disabled. Provision updated signatures and private storage before enabling them.
 - **Migrate old resumes.** Previous uploads used public Cloudinary URLs. Existing users must reupload to gain authenticated storage. Remove or restrict legacy public assets in Cloudinary and decide how to handle legacy applications whose old public links are no longer returned by the API. This requires account access and a data retention decision.
 - **Configure and smoke test live services.** Check MongoDB indexes, Cloudinary PDF delivery restrictions, SMTP if used, parser connectivity, CORS, `/ready`, signup, PDF upload/download, application ownership, chat and status changes on the deployed domains. An existing database may need duplicate `(jobId, candidateId)` rows resolved before its unique index can build.
-- **Review sessions.** Prefer the default cookie mode. Logout clears the browser cookie. A copied token remains valid until expiration. Deploy the client and API together and test credentialed requests and WebSockets on the actual hostnames.
+- **Review sessions.** Prefer the default cookie mode. Sign-out revokes all sessions for the account, clears the browser cookie and disconnects its sockets on that server. Deploy the client and API together and test credentialed requests and WebSockets on the actual hostnames.
 - **Plan capacity and retention.** Monitor search latency, message volume and file storage. Define backup, retention, deletion and abuse handling policies before launch.
 
 ## Troubleshooting

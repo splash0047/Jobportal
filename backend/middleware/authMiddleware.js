@@ -19,6 +19,8 @@ const protect = async (req, res, next) => {
     try {
       req.user = await User.findById(decoded.id).select('-password');
       if (!req.user) return res.status(401).json({ message: 'User no longer exists' });
+      if ((req.user.sessionVersion || 0) !== (decoded.sv || 0))
+        return res.status(401).json({ message: 'Session ended. Sign in again.' });
       return next();
     } catch (error) {
       return next(error);

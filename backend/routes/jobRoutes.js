@@ -43,6 +43,11 @@ router
         ),
       query('days').optional().isString().bail().isIn(['1', '7', '30']),
       query('paid').optional().isString().bail().equals('1'),
+      query('source')
+        .optional()
+        .isString()
+        .bail()
+        .isIn(['WorkFlow', 'Lever', 'Greenhouse', 'Ashby', 'Jooble']),
       query('sort').optional().isString().bail().isIn(['newest', 'oldest']),
       validate,
     ],

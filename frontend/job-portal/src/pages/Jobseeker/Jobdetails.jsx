@@ -4,9 +4,32 @@ import toast from 'react-hot-toast';
 import { portal } from '../../redux/portal';
 import { company, date } from '../../services/format';
 import { QueryState, FormError } from '../../components/UI';
-import { Monogram, BookmarkButton, Meta } from './Components/JobCard';
+import { ExternalApply, Monogram, BookmarkButton, Meta } from './Components/JobCard';
 import { openResume } from '../../services/resume';
 
+function CareerSite({ job }) {
+  const e = job.external;
+  const unavailable =
+    job.closedAt || Date.parse(e.deadline) <= Date.now() || Date.parse(e.expiresAt) <= Date.now();
+  return (
+    <>
+      <h2>{unavailable ? 'Opening unavailable' : 'Apply externally'}</h2>
+      <p>
+        {unavailable
+          ? 'This listing closed or could no longer be confirmed.'
+          : 'Complete your application on ' +
+            (e.provider === 'Jooble'
+              ? 'the provider’s site.'
+              : e.company + '’s ' + e.provider + ' page.')}
+      </p>
+      <ExternalApply job={job} />
+      <p>WorkFlow does not send your résumé or track submissions on other sites.</p>
+      <small>
+        Source: {e.provider} · Last seen {new Date(e.checkedAt).toLocaleString()}
+      </small>
+    </>
+  );
+}
 function Apply({ job, user }) {
   const { pathname, state } = useLocation();
   const apps = portal.useApplicationsQuery(undefined, { skip: user?.role !== 'candidate' });
@@ -35,6 +58,13 @@ function Apply({ job, user }) {
       <Link className="btn" to="/login" state={{ from: pathname, back: state?.back }}>
         Sign in to apply
       </Link>
+    );
+  if (user.resumeEnabled === false)
+    return (
+      <p>
+        Applications here need résumé storage, which is disabled. External roles still accept
+        applications on the employer’s site.
+      </p>
     );
   return (
     <QueryState query={apps}>
@@ -92,7 +122,10 @@ export default function Details({ user }) {
                   <Monogram name={company(job)} />
                   <div>
                     <strong>{company(job)}</strong>
-                    <p>Posted {date(job.createdAt)}</p>
+                    <p>
+                      {job.external && !job.external.publishedAt ? 'First seen' : 'Posted'}{' '}
+                      {date(job.createdAt)}
+                    </p>
                   </div>
                 </div>
                 <BookmarkButton job={job} user={user} />
@@ -100,22 +133,28 @@ export default function Details({ user }) {
               <h1>{job.title}</h1>
               <Meta job={job} />
               <hr />
-              <h2>Required skills</h2>
-              <div className="chips">
-                {job.skillsRequired.map((s, i) => {
-                  const match = known.includes(s.toLowerCase());
-                  return (
-                    <span key={i} className={'tag ' + (match ? 'known' : '')}>
-                      {match && <Check />}
-                      {s}
-                    </span>
-                  );
-                })}
-              </div>
-              {user?.role === 'candidate' && (
-                <p>Checks show exact matches with your profile. You can apply with missing skills.</p>
+              {!!(job.external?.topics || job.skillsRequired).length && (
+                <>
+                  <h2>{job.external ? 'Mentioned in the listing' : 'Required skills'}</h2>
+                  <div className="chips">
+                    {(job.external?.topics || job.skillsRequired).map((s, i) => {
+                      const match = known.includes(s.toLowerCase());
+                      return (
+                        <span key={i} className={'tag ' + (match ? 'known' : '')}>
+                          {match && <Check />}
+                          {s}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {user?.role === 'candidate' && (
+                    <p>
+                      Checks show exact matches with your profile. You can apply with missing skills.
+                    </p>
+                  )}
+                </>
               )}
-              <h2>About the role</h2>
+              <h2>{job.external ? 'From the posting' : 'About the role'}</h2>
               <p className="prose">{job.description}</p>
               {org?.description && (
                 <>
@@ -130,7 +169,7 @@ export default function Details({ user }) {
               )}
             </article>
             <aside className="panel pad stack">
-              <Apply key={jobId} job={job} user={user} />
+              {job.external ? <CareerSite job={job} /> : <Apply key={jobId} job={job} user={user} />}
             </aside>
           </div>
         )}

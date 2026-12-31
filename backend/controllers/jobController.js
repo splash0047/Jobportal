@@ -2,7 +2,17 @@ const { uniqueSkills, coverage } = require('../utils/skills');
 const Job = require('../models/Job');
 const User = require('../models/User');
 const mongoose = require('mongoose');
+const { sources } = require('../careers/feeds');
 const Application = require('../models/Application');
+
+const available = () => ({
+  closedAt: null,
+  $and: [{ $or: [{ external: null }, { 'external.expiresAt': { $gt: new Date() } }] }],
+});
+function present(job) {
+  if (!job.closedAt && job.external?.expiresAt <= new Date()) job.closedAt = job.external.expiresAt;
+  return job;
+}
 
 const getRecruiterStats = async (req, res) => {
   const recruiterId = req.user._id;
@@ -20,7 +30,7 @@ const getSavedJobs = async (req, res) => {
     select: '-applicants',
     populate: { path: 'recruiterId', select: 'name companyProfile' },
   });
-  res.json((user?.savedJobs || []).filter(Boolean));
+  res.json((user?.savedJobs || []).filter(Boolean).map(present));
 };
 
 const saveJob = async (req, res) => {
@@ -30,7 +40,7 @@ const saveJob = async (req, res) => {
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
   if (!job) return res.status(404).json({ message: 'Job not found' });
-  if (job.closedAt) return res.status(409).json({ message: 'This job is closed' });
+  if (present(job).closedAt) return res.status(409).json({ message: 'This job is closed' });
   await User.updateOne({ _id: req.user._id }, { $addToSet: { savedJobs: job._id } });
   res.json(job);
 };
@@ -48,7 +58,7 @@ const unsaveJob = async (req, res) => {
 const getRecommendedJobs = async (req, res) => {
   const skills = req.user.profile?.skills || [];
   if (!skills.length) return res.json([]);
-  const jobs = await Job.find({ closedAt: null })
+  const jobs = await Job.find({ closedAt: null, external: null })
     .select('-applicants')
     .sort({ createdAt: -1, _id: -1 })
     .limit(250)
@@ -89,19 +99,36 @@ const createJob = async (req, res) => {
 // @route   GET /api/jobs
 // @access  Public
 const getJobs = async (req, res) => {
-  const { q, location, skill, days, paid, type, after, sort, limit } = req.query;
+  const { q, location, skill, days, paid, type, after, sort, limit, source } = req.query;
   const literal = (value) => ({ $regex: value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' });
-  const filter = { closedAt: null };
+  const filter = available();
+  if (source === 'WorkFlow') filter.external = null;
+  else if (source) filter['external.provider'] = source;
   if (q) {
     const term = literal(q);
     const employers = await User.distinct('_id', { role: 'recruiter', 'companyProfile.name': term });
-    filter.$or = [{ title: term }, { skillsRequired: term }, { recruiterId: { $in: employers } }];
+    filter.$or = [
+      { title: term },
+      { skillsRequired: term },
+      { 'external.company': term },
+      { 'external.topics': term },
+      { recruiterId: { $in: employers } },
+    ];
   }
-  if (location) filter.location = literal(location);
-  if (skill) filter.skillsRequired = literal(skill);
+  if (location)
+    filter.$and.push({
+      $or: [{ location: literal(location) }, { 'external.workplace': literal(location) }],
+    });
+  if (skill)
+    filter.$and.push({
+      $or: [{ skillsRequired: literal(skill) }, { 'external.topics': literal(skill) }],
+    });
   if (type) filter.type = { $in: type.split(',') };
   if (paid) filter.salary = { $regex: '\\S' };
-  if (days) filter.createdAt = { $gte: new Date(Date.now() - Number(days) * 86400000) };
+  if (days) {
+    filter.createdAt = { $gte: new Date(Date.now() - Number(days) * 86400000) };
+    filter.$and.push({ $or: [{ external: null }, { 'external.publishedAt': { $ne: null } }] });
+  }
 
   const direction = sort === 'oldest' ? 1 : -1;
   const pageSize = Number(limit || 25);
@@ -110,7 +137,10 @@ const getJobs = async (req, res) => {
     const [ms, id] = after.split('_');
     const when = new Date(Number(ms));
     const op = direction === 1 ? '$gt' : '$lt';
-    page.$and = [{ $or: [{ createdAt: { [op]: when } }, { createdAt: when, _id: { [op]: id } }] }];
+    page.$and = [
+      ...filter.$and,
+      { $or: [{ createdAt: { [op]: when } }, { createdAt: when, _id: { [op]: id } }] },
+    ];
   }
   const query = Job.find(page)
     .select('-applicants -description')
@@ -123,7 +153,18 @@ const getJobs = async (req, res) => {
   if (!paged) return res.json(items);
   const last = items.at(-1);
   const next = jobs.length > pageSize ? last.createdAt.getTime() + '_' + last._id : null;
-  res.json({ items, total, next });
+  const boards = sources();
+  const providers = ['WorkFlow', ...new Set(boards.map((b) => b.provider))];
+  const states = req.app.locals.feedStatus || [];
+  const unavailable = boards
+    .filter((b) =>
+      states.some(
+        (state) =>
+          state.id === b.provider + ':' + b.slug && ['failed', 'partial'].includes(state.status),
+      ),
+    )
+    .map((b) => b.company || b.provider);
+  res.json({ items, total, next, providers, unavailable, refreshing: !!req.app.locals.firstSync });
 };
 
 const getMyJobs = async (req, res) => {
@@ -155,7 +196,7 @@ const getJobById = async (req, res) => {
     .select('-applicants')
     .populate('recruiterId', 'name companyProfile');
   if (!job) return res.status(404).json({ message: 'Job not found' });
-  res.json(job);
+  res.json(present(job));
 };
 
 // Keep old links, conversations and applications usable after intake stops.

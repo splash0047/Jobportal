@@ -52,7 +52,7 @@ test('job search validates query shape and treats metacharacters literally', asy
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), []);
     assert.equal(filters[0].$or[0].title.$regex, 'C\\+\\+ \\(junior\\)');
-    assert.equal(filters[0].skillsRequired.$regex, 'node\\.js');
+    assert.equal(filters[0].$and[1].$or[0].skillsRequired.$regex, 'node\\.js');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     Job.find = originalFind;
