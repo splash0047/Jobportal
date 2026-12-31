@@ -162,6 +162,13 @@ test(
     assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');
     const [alert] = await api('/career/alerts', 'GET', c);
     await api('/career/alerts/' + alert._id, 'PATCH', c, {});
+    await api('/career/practice/' + job._id, 'PUT', c, { completed: ['research', 'technical'] });
+    assert.equal((await api('/career/practice/' + job._id, 'GET', c)).completed.length, 2);
+    await api('/career/practice/' + job._id, 'GET', r, undefined, 403);
+    assert.equal((await api('/jobs?full=1&q=workflows&limit=12')).total, 2);
+    assert.equal((await api('/jobs?time=hour&limit=12')).total, 2);
+    assert.equal((await api('/jobs?drive=all&limit=12')).total, 0);
+    await api('/jobs?drive=invalid', 'GET', '', undefined, 400);
     const dashboard = await api('/career/dashboard', 'GET', c);
     assert.equal(dashboard.activity.applications, 1);
     assert.equal(dashboard.size, 2);

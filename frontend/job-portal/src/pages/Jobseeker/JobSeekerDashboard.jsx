@@ -14,14 +14,29 @@ import JobCard from './Components/JobCard';
 import { publicBoard } from '../../services/publicBoard';
 import Orbit from '../../components/Orbit';
 import { Follow } from './CareerTools';
-import { types, levels } from '../../services/format';
+import { types, levels, drives, timing } from '../../services/format';
 
 export default function Board({ user }) {
   const [params, set] = useSearchParams();
   const [show, setShow] = useState(false);
   const values = Object.fromEntries(params);
   const filters = Object.fromEntries(
-    ['q', 'location', 'skill', 'type', 'sort', 'days', 'paid', 'source', 'level', 'after']
+    [
+      'q',
+      'location',
+      'skill',
+      'type',
+      'sort',
+      'days',
+      'paid',
+      'source',
+      'level',
+      'time',
+      'drive',
+      'batch',
+      'full',
+      'after',
+    ]
       .filter((k) => values[k])
       .map((k) => [k, values[k]]),
   );
@@ -63,7 +78,8 @@ export default function Board({ user }) {
     Number(!!filters.paid) +
     Number(!!filters.days) +
     Number(!!filters.source) +
-    Number(!!filters.level);
+    Number(!!filters.level) +
+    ['time', 'drive', 'batch', 'full'].filter((k) => filters[k]).length;
   return (
     <div className="wrap board">
       <section className="sky">
@@ -116,6 +132,12 @@ export default function Board({ user }) {
               {label}
             </button>
           ))}
+          <button
+            aria-pressed={!!filters.drive}
+            onClick={() => update({ drive: filters.drive ? '' : 'all' })}
+          >
+            Off-campus
+          </button>
         </div>
       </section>
       <div className="board-grid">
@@ -133,6 +155,59 @@ export default function Board({ user }) {
               Clear all
             </button>
           </div>
+          {!publicBoard && (
+            <fieldset>
+              <legend>Search options</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!filters.full}
+                  onChange={(e) => update({ full: e.target.checked ? '1' : '' })}
+                />
+                Include descriptions
+              </label>
+              <select
+                aria-label="Opening timeline"
+                value={filters.time || ''}
+                onChange={(e) => update({ time: e.target.value })}
+              >
+                <option value="">Any discovery time</option>
+                {Object.entries(timing).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </fieldset>
+          )}
+          <fieldset>
+            <legend>Off-campus opportunities</legend>
+            <select
+              aria-label="Opportunity type"
+              value={filters.drive || ''}
+              onChange={(e) => update({ drive: e.target.value })}
+            >
+              <option value="">Any opportunity</option>
+              {Object.entries(drives).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Graduation batch"
+              value={filters.batch || ''}
+              onChange={(e) => update({ batch: e.target.value })}
+            >
+              <option value="">Any graduation year</option>
+              {[2025, 2026, 2027, 2028, 2029, 2030].map((year) => (
+                <option value={year} key={year}>
+                  {year} batch
+                </option>
+              ))}
+            </select>
+            <small>Batch filters only include explicitly named years.</small>
+          </fieldset>
           <fieldset>
             <legend>Early career</legend>
             <select
@@ -219,7 +294,7 @@ export default function Board({ user }) {
         <section aria-label="Job listings">
           <div className="spread results-head">
             <h2>Open roles {data && <span className="count">{data.total}</span>}</h2>
-            <Follow user={user} filters={filters} />
+            {!filters.full && <Follow user={user} filters={filters} />}
             <div className="row">
               <button
                 className="mobile icon"
@@ -257,6 +332,28 @@ export default function Board({ user }) {
                     onClick={() => update({ [k]: '' })}
                   >
                     {filters[k]} ×
+                  </button>
+                ))}
+            </div>
+          )}
+          {filters.full && (
+            <small>
+              Indexed search covers titles, keywords and posting excerpts. Turn this off to follow a
+              search.
+            </small>
+          )}
+          {(filters.time || filters.drive || filters.batch) && (
+            <div className="row chips">
+              {['time', 'drive', 'batch']
+                .filter((k) => filters[k])
+                .map((k) => (
+                  <button key={k} className="tag" onClick={() => update({ [k]: '' })}>
+                    {k === 'time'
+                      ? timing[filters[k]]
+                      : k === 'drive'
+                        ? drives[filters[k]]
+                        : filters[k] + ' batch'}{' '}
+                    ×
                   </button>
                 ))}
             </div>

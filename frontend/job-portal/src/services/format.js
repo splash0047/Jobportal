@@ -24,3 +24,19 @@ export const levels = {
   intern: 'Internships',
   one: '1 year minimum',
 };
+
+export const drives = {
+  all: 'All drives and student opportunities',
+  drive: 'Hiring drives',
+  graduate: 'Graduate programmes',
+  internship: 'Internships',
+  ppo: 'Pre-placement offers',
+  walkin: 'Walk-in interviews',
+  assessment: 'Open assessments',
+  apprentice: 'Apprenticeships',
+};
+export const timing = {
+  hour: 'Discovered this hour',
+  deadline: 'Closing in seven days',
+  reopened: 'Reopened this week',
+};

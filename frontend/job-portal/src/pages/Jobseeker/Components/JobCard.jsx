@@ -145,6 +145,12 @@ export default function JobCard({ job, user }) {
       </div>
       <div className="job-bottom">
         <Meta job={job} />
+        {job.external?.deadline && (
+          <span className="tag">Apply by {new Date(job.external.deadline).toLocaleString()}</span>
+        )}
+        {job.reopenedAt && Date.now() - Date.parse(job.reopenedAt) < 604800000 && (
+          <span className="tag known">Reopened {age(job.reopenedAt)}</span>
+        )}
         <div className="spread source-actions">
           <div className="chips">
             {skills.slice(0, 5).map((skill, i) => (

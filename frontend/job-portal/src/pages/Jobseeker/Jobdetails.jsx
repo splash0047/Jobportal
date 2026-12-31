@@ -1,3 +1,4 @@
+import Practice from './Practice';
 import { ResumeReview } from './ResumeReview';
 import { Fit } from './Fit';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -139,6 +140,9 @@ export default function Details({ user }) {
               </div>
               <h1>{job.title}</h1>
               <Meta job={job} />
+              {job.drives?.length > 0 && (
+                <p>Opportunity evidence · {job.drives.map((d) => d.evidence).join(' · ')}</p>
+              )}
               {job.eligibility && (
                 <p>
                   From the listing — “{job.eligibility.evidence}”. Check all requirements with the
@@ -190,6 +194,7 @@ export default function Details({ user }) {
               ) : (
                 <Apply key={jobId} job={job} user={user} />
               )}
+              {user?.role === 'candidate' && <Practice key={job._id} job={job} />}
             </aside>
           </div>
         )}

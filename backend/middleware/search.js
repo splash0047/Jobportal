@@ -23,6 +23,18 @@ module.exports = [
     ),
   query('level').optional().isString().bail().isIn(['intern', 'one', 'fresher']),
   query('days').optional().isString().bail().isIn(['1', '7', '30']),
+  query('drive')
+    .optional()
+    .isString()
+    .bail()
+    .isIn(['all', 'drive', 'walkin', 'assessment', 'graduate', 'internship', 'ppo', 'apprentice']),
+  query('batch')
+    .optional()
+    .isString()
+    .bail()
+    .matches(/^20\d\d$/),
+  query('time').optional().isString().bail().isIn(['hour', 'deadline', 'reopened']),
+  query('full').optional().isString().bail().equals('1'),
   query('paid').optional().isString().bail().equals('1'),
   query('source')
     .optional()

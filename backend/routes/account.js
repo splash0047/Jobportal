@@ -176,26 +176,25 @@ router.get(
       Message.find({ senderId: id }).lean(),
       Resume.find({ owner: id }).select('_id createdAt').lean(),
     ]);
-    res
-      .attachment('workflow.json')
-      .json({
-        exportedAt: new Date(),
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        profile: u.profile,
-        companyProfile: u.companyProfile,
-        preferences: u.preferences,
-        joined: u.createdAt,
-        alerts: u.alerts,
-        emailAlerts: !!u.digest?.enabled,
-        savedJobs: u.savedJobs,
-        jobs,
-        applications,
-        tracked,
-        sent,
-        resumes,
-      });
+    res.attachment('workflow.json').json({
+      practice: await require('../models/Practice').find({ owner: id }).lean(),
+      exportedAt: new Date(),
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      profile: u.profile,
+      companyProfile: u.companyProfile,
+      preferences: u.preferences,
+      joined: u.createdAt,
+      alerts: u.alerts,
+      emailAlerts: !!u.digest?.enabled,
+      savedJobs: u.savedJobs,
+      jobs,
+      applications,
+      tracked,
+      sent,
+      resumes,
+    });
   }),
 );
 router.delete(
@@ -226,6 +225,7 @@ router.delete(
         );
         await Job.deleteMany({ recruiterId: id }, opts);
       }
+      await require('../models/Practice').deleteMany({ owner: id }, opts);
       await Message.deleteMany(messages(id), opts);
       await External.deleteMany({ candidate: id }, opts);
       await Application.deleteMany(related(id), opts);

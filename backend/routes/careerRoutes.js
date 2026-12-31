@@ -54,8 +54,22 @@ router.post(
   '/alerts',
   require('../middleware/search'),
   handle(async (req, res) => {
+    if (req.query.full)
+      return res.status(400).json({ message: 'Follow a standard search instead.' });
     const params = new URLSearchParams();
-    for (const key of ['q', 'location', 'skill', 'type', 'level', 'days', 'paid', 'source']) {
+    for (const key of [
+      'q',
+      'location',
+      'skill',
+      'type',
+      'level',
+      'days',
+      'paid',
+      'source',
+      'drive',
+      'batch',
+      'time',
+    ]) {
       if (req.query[key]) params.set(key, req.query[key]);
     }
     const search = params.toString();
@@ -132,6 +146,37 @@ router.delete(
   handle(async (req, res) => {
     await External.deleteOne(owned(req));
     res.sendStatus(204);
+  }),
+);
+const Practice = require('../models/Practice');
+router.get(
+  '/practice/:id',
+  id,
+  handle(async (req, res) => {
+    const row = await Practice.findOne({ owner: req.user._id, job: req.params.id }).lean();
+    res.json({ completed: row?.completed || [] });
+  }),
+);
+router.put(
+  '/practice/:id',
+  id,
+  body('completed').isArray({ max: 5 }),
+  body('completed.*')
+    .isString()
+    .bail()
+    .isIn(['research', 'project', 'technical', 'behavior', 'questions']),
+  validate,
+  handle(async (req, res) => {
+    const job = req.params.id;
+    if (!(await Job.exists({ _id: job })))
+      return res.status(404).json({ message: 'Role unavailable' });
+    const completed = [...new Set(req.body.completed)];
+    await Practice.updateOne(
+      { owner: req.user._id, job },
+      { $set: { completed } },
+      { upsert: true },
+    );
+    res.json({ completed });
   }),
 );
 module.exports = router;

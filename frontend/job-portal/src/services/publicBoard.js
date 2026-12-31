@@ -28,6 +28,9 @@ function matchesSearch(j, params) {
     [j.title, e.company, ...e.topics].some((v) => matches(v, params.q)) &&
     [j.location, e.workplace].some((v) => matches(v, params.location)) &&
     (!params.skill || e.topics.some((v) => matches(v, params.skill))) &&
+    (!params.drive || j.drives?.some((d) => params.drive === 'all' || params.drive === d.tag)) &&
+    (!params.batch ||
+      j.criteria?.some((c) => c.key === 'year' && c.values.includes(params.batch))) &&
     (!params.level || params.level === j.eligibility?.level) &&
     (!params.source || e.provider === params.source) &&
     (!params.type || params.type.split(',').includes(j.type)) &&

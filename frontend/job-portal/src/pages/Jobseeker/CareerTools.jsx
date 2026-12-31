@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { portal } from '../../redux/portal';
 import { Page, Empty, QueryState } from '../../components/UI';
 import { publicBoard } from '../../services/publicBoard';
-import { levels, date } from '../../services/format';
+import { levels, date, drives, timing } from '../../services/format';
 
 function LoginLink({ children }) {
   const { pathname, search } = useLocation();
@@ -41,7 +41,7 @@ export function Follow({ user, filters }) {
       </LoginLink>
     );
   const params = Object.fromEntries(
-    ['q', 'location', 'skill', 'type', 'level', 'days', 'paid', 'source']
+    ['q', 'location', 'skill', 'type', 'level', 'days', 'paid', 'source', 'drive', 'batch', 'time']
       .filter((k) => filters[k])
       .map((k) => [k, filters[k]]),
   );
@@ -111,6 +111,9 @@ export function Alerts() {
                   filters.days && 'Last ' + filters.days + ' days',
                   filters.paid && 'Salary listed',
                   filters.source,
+                  drives[filters.drive],
+                  timing[filters.time],
+                  filters.batch && filters.batch + ' batch',
                 ]
                   .filter(Boolean)
                   .join(' · ') || 'All open roles';

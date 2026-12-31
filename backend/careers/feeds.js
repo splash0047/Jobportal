@@ -216,6 +216,7 @@ function normalize(board, row, now) {
     title,
     location,
     type,
+    drives: require('./drives')(title, type, text),
     criteria: require('./fit').extract(text),
     eligibility: eligibility(title, type, text),
     salary: plain(row.salary),

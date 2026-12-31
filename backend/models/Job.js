@@ -59,6 +59,10 @@ const jobSchema = mongoose.Schema(
       default: undefined,
     },
     firstSeenAt: { type: Date, default: Date.now, immutable: true },
+    drives: {
+      type: [new mongoose.Schema({ tag: String, evidence: String }, { _id: false })],
+      default: undefined,
+    },
     criteria: {
       type: [
         new mongoose.Schema({ key: String, values: [String], evidence: String }, { _id: false }),
@@ -90,6 +94,17 @@ jobSchema.index(
 jobSchema.index({ 'external.provider': 1, 'external.board': 1, closedAt: 1 });
 jobSchema.index({ closedAt: 1, createdAt: -1, _id: -1 });
 jobSchema.index({ firstSeenAt: -1 });
+jobSchema.index({ 'drives.tag': 1, closedAt: 1 });
+jobSchema.index(
+  {
+    title: 'text',
+    description: 'text',
+    skillsRequired: 'text',
+    'external.company': 'text',
+    'external.topics': 'text',
+  },
+  { name: 'job_search', weights: { title: 5, skillsRequired: 3 }, default_language: 'none' },
+);
 jobSchema.index({ recruiterId: 1, createdAt: -1 });
 
 const Job = mongoose.model('Job', jobSchema);

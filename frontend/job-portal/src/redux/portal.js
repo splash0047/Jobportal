@@ -29,11 +29,30 @@ export const portal = createApi({
       return { error: { status, message } };
     }
   },
-  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring', 'Alerts', 'Email', 'Tracker'],
+  tagTypes: [
+    'Practice',
+    'Jobs',
+    'Saved',
+    'Applications',
+    'Account',
+    'Hiring',
+    'Alerts',
+    'Email',
+    'Tracker',
+  ],
   refetchOnMountOrArgChange: true,
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    practice: build.query({ query: (id) => '/career/practice/' + id, providesTags: ['Practice'] }),
+    setPractice: build.mutation({
+      query: ({ id, completed }) => ({
+        url: '/career/practice/' + id,
+        method: 'put',
+        data: { completed },
+      }),
+      invalidatesTags: ['Practice'],
+    }),
     insights: build.query({
       query: () => '/career/dashboard',
       providesTags: ['Jobs', 'Account', 'Tracker', 'Applications'],

@@ -70,3 +70,11 @@ test('local PDF review ranks actual evidence, treats C++ literally and catches m
   assert(review('', job).notes.length >= 3);
   assert.equal(review('C and Java', job).score, 0);
 });
+test('drive tags use specific hiring wording only', () => {
+  const drives = require('../careers/drives');
+  assert.equal(drives('Junior analyst', 'Full-time', 'No walk-in interview').length, 0);
+  assert.deepEqual(
+    drives('Graduate engineer trainee', 'Full-time', 'Off-campus hiring drive').map((d) => d.tag),
+    ['drive', 'graduate'],
+  );
+});
