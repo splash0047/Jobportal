@@ -29,11 +29,21 @@ export const portal = createApi({
       return { error: { status, message } };
     }
   },
-  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring', 'Alerts', 'Tracker'],
+  tagTypes: ['Jobs', 'Saved', 'Applications', 'Account', 'Hiring', 'Alerts', 'Email', 'Tracker'],
   refetchOnMountOrArgChange: true,
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    email: build.query({ query: () => '/email', providesTags: ['Email'] }),
+    emailChange: build.mutation({
+      query: ({ action, code, token }) => ({
+        url: action === 'stop' ? '/email' : '/email/' + action,
+        method: action === 'stop' ? 'delete' : 'post',
+        data: { code, token },
+        publicRead: action === 'unsubscribe',
+      }),
+      invalidatesTags: ['Email'],
+    }),
     alerts: build.query({ query: () => '/career/alerts', providesTags: ['Alerts'] }),
     tracker: build.query({ query: () => '/career/tracker', providesTags: ['Tracker'] }),
     alertChange: build.mutation({

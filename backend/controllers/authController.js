@@ -9,6 +9,7 @@ const publicUser = (user) => ({
   role: user.role,
   profile: user.profile,
   companyProfile: user.companyProfile,
+  resumeMode: process.env.RESUME_UPLOADS === 'pages' ? 'pages' : 'pdf',
   resumeEnabled: process.env.RESUME_UPLOADS !== 'off',
   hasResume: Boolean(user.resumeAsset?.publicId),
 });
@@ -55,7 +56,12 @@ const registerUser = async (req, res) => {
   if (user) {
     // Send Welcome Email
     try {
-      if (process.env.SMTP_HOST && process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD) {
+      if (
+        process.env.WELCOME_EMAIL === 'on' &&
+        process.env.SMTP_HOST &&
+        process.env.SMTP_EMAIL &&
+        process.env.SMTP_PASSWORD
+      ) {
         const safeName = user.name.replace(
           /[&<>"']/g,
           (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],

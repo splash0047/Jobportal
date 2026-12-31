@@ -144,6 +144,13 @@ async function jobFilter({ q, location, skill, days, paid, type, source, level }
 
 const getJobs = async (req, res) => {
   const { after, sort, limit } = req.query;
+  // On a fresh deployment, start the first batch without waiting for the cron tick.
+  // Board leases prevent duplicate imports when requests arrive together.
+  const hosted = process.env.WORKFLOW_FUNCTION === 'true' && process.env.CAREER_SYNC !== 'off';
+  const feeds = require('../careers/sync');
+  if (hosted && !(await require('../models/FeedState').exists({}))) {
+    await feeds.syncAll({ deadline: Date.now() + 5000 });
+  }
   const filter = await jobFilter(req.query);
   const direction = sort === 'oldest' ? 1 : -1;
   const pageSize = Number(limit || 25);
@@ -174,12 +181,15 @@ const getJobs = async (req, res) => {
   const next = jobs.length > pageSize ? last.createdAt.getTime() + '_' + last._id : null;
   const boards = sources();
   const providers = ['WorkFlow', ...new Set(boards.map((b) => b.provider))];
-  const states = req.app.locals.feedStatus || [];
+  const states = hosted
+    ? (await feeds.health()).map((s) => ({ id: s._id, status: s.status }))
+    : req.app.locals.feedStatus || [];
   const unavailable = boards
     .filter((b) =>
       states.some(
         (state) =>
-          state.id === b.provider + ':' + b.slug && ['failed', 'partial'].includes(state.status),
+          state.id === b.provider + ':' + b.slug &&
+          ['failed', 'partial', 'stale'].includes(state.status),
       ),
     )
     .map((b) => b.company || b.provider);
@@ -190,7 +200,9 @@ const getJobs = async (req, res) => {
     next,
     providers,
     unavailable,
-    refreshing: !!req.app.locals.firstSync,
+    refreshing:
+      !!req.app.locals.firstSync ||
+      (hosted && !total && states.some((s) => s.status === 'syncing')),
   });
 };
 

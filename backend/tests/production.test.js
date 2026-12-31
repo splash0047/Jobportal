@@ -1,0 +1,160 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const mongoose = require('mongoose');
+const { deflateSync } = require('node:zlib');
+const { PDFDocument } = require('pdf-lib');
+
+test(
+  'production adapter, private page PDFs, opt-in, personalized digest and HTTP chat',
+  { skip: !process.env.TEST_MONGO_URI && 'Requires disposable MongoDB' },
+  async (t) => {
+    const dbName = 'workflow_p4_' + randomUUID().replaceAll('-', '');
+    const uri = new URL(process.env.TEST_MONGO_URI);
+    uri.pathname = '/' + dbName;
+    Object.assign(process.env, {
+      WORKFLOW_ATLAS_URI: uri.href,
+      WORKFLOW_ORIGIN: 'https://portal.example.org',
+      WORKFLOW_SESSION_SECRET: randomUUID(),
+      SMTP_EMAIL: 'test@example.org',
+      SMTP_HOST: 'localhost',
+      SMTP_PASSWORD: randomUUID(),
+      SMTP_PORT: '587',
+      CAREER_SYNC: 'off',
+      WELCOME_EMAIL: 'off',
+    });
+    const { handler } = require('../netlify');
+    const messages = [];
+    t.mock.method(require('nodemailer'), 'createTransport', () => ({
+      sendMail: async (message) => {
+        messages.push(message);
+        return { accepted: [message.to] };
+      },
+    }));
+    t.after(async () => {
+      if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    });
+    async function api(path, method = 'GET', cookie = '', data, expected = 200) {
+      const target = new URL(path, process.env.WORKFLOW_ORIGIN);
+      const result = await handler(
+        {
+          path: '/.netlify/functions/workflow' + target.pathname,
+          httpMethod: method,
+          headers: {
+            'content-type': 'application/json',
+            'x-session-mode': 'cookie',
+            'x-nf-client-connection-ip': '127.0.0.1',
+            origin: process.env.WORKFLOW_ORIGIN,
+            cookie,
+          },
+          queryStringParameters: Object.fromEntries(target.searchParams),
+          body: JSON.stringify(data),
+        },
+        {},
+      );
+      assert.equal(result.statusCode, expected, path + ' ' + result.body?.slice(0, 100));
+      const body = result.body ? JSON.parse(result.body) : {};
+      const cookies = result.multiValueHeaders?.['set-cookie'] || result.headers?.['set-cookie'];
+      if (cookies && expected === 201) {
+        assert.match(String(cookies), /HttpOnly; Secure; SameSite=Lax/);
+        body.cookie = String(cookies).split(';')[0];
+      }
+      return body;
+    }
+    assert.equal((await api('/ready')).ready, true);
+    const User = require('../models/User'),
+      Job = require('../models/Job');
+    const { runDigests } = require('../mail/digest');
+    const register = (name, role) =>
+      api(
+        '/auth/register',
+        'POST',
+        '',
+        { name, role, email: name + '@example.org', password: randomUUID() },
+        201,
+      );
+    const candidate = await register('student', 'candidate');
+    const owner = await register('manager', 'recruiter');
+    const stranger = await register('other', 'recruiter');
+    const c = candidate.cookie,
+      r = owner.cookie;
+    assert.equal(candidate.token, undefined);
+    assert.equal((await api('/auth/me', 'GET', c)).resumeMode, 'pages');
+    await api('/email/request', 'POST', r, {}, 403);
+    await api('/career/alerts?location=Pune&q=React', 'POST', c, {}, 201);
+    await api('/career/alerts?skill=React', 'POST', c, {}, 201);
+    await api('/email/request', 'POST', c, { email: 'other@example.org' });
+    assert.equal(messages[0].to.address, candidate.email);
+    const code = messages[0].text.match(/\d{6}/)[0];
+    await api('/email/confirm', 'POST', c, { code: code === '111111' ? '222222' : '111111' }, 400);
+    await api('/email/confirm', 'POST', c, { code });
+    await api('/email/confirm', 'POST', c, { code }, 400);
+    assert.equal((await api('/email', 'GET', c)).enabled, true);
+    const post = (title, skillsRequired) =>
+      api(
+        '/jobs',
+        'POST',
+        r,
+        {
+          title,
+          location: 'Pune',
+          description: 'Testing hiring workflows.',
+          type: 'Full-time',
+          skillsRequired,
+        },
+        201,
+      );
+    const job = await post('React <Lead>', ['React']);
+    await post('Sales analyst', ['Sales']);
+    const pixels = deflateSync(Buffer.alloc(128 * 128 * 3, 255)).toString('base64');
+    await api('/resume/upload', 'POST', c, { pages: [{ width: 64, height: 64, pixels }] }, 400);
+    await api('/resume/upload', 'POST', c, {
+      pages: [{ width: 128, height: 128, pixels }],
+      skills: ['React'],
+    });
+    const original = await api('/resume/mine', 'GET', c);
+    assert.equal((await PDFDocument.load(Buffer.from(original.pdf, 'base64'))).getPageCount(), 1);
+    const app = await api('/applications', 'POST', c, { jobId: job._id }, 201);
+    assert.equal(app.matchScore, 100);
+    await api('/resume/upload', 'POST', c, {
+      pages: [
+        {
+          width: 128,
+          height: 128,
+          pixels: deflateSync(Buffer.alloc(128 * 128 * 3)).toString('base64'),
+        },
+      ],
+    });
+    assert.equal((await api('/resume/applications/' + app._id, 'GET', r)).pdf, original.pdf);
+    await api('/resume/applications/' + app._id, 'GET', stranger.cookie, undefined, 404);
+    await api('/chat/' + candidate._id, 'POST', stranger.cookie, { message: 'hello' }, 403);
+    await api('/chat/' + candidate._id, 'POST', r, { message: 'Interview tomorrow?' }, 201);
+    assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');
+    const [alert] = await api('/career/alerts', 'GET', c);
+    await api('/career/alerts/' + alert._id, 'PATCH', c, {});
+    const due = new Date(Date.now() + 86400001);
+    const fail = await runDigests({
+      now: due,
+      send: async () => {
+        throw Error('offline');
+      },
+    });
+    assert.equal(fail.failed, 1);
+    const retry = new Date(+due + 3600001);
+    await Promise.all([runDigests({ now: retry }), runDigests({ now: retry })]);
+    assert.equal(messages.length, 2);
+    assert.equal(messages[1].to.address, candidate.email);
+    assert.equal(messages[1].html.match(/React &lt;Lead&gt;/g)?.length, 1);
+    assert(!messages[1].text.includes('Sales analyst'));
+    assert(messages[1].text.includes('/jobs/' + job._id));
+    assert.equal((await runDigests({ now: new Date(+retry + 86400001) })).empty, 1);
+    const stop = messages[1].text.split('#').at(-1);
+    await api('/email/unsubscribe', 'POST', '', { token: stop });
+    assert.equal((await api('/email', 'GET', c)).enabled, false);
+    assert.equal((await User.findById(candidate._id)).alerts.length, 2);
+    assert.equal(await Job.countDocuments(), 2);
+    await api('/auth/logout', 'POST', c, {}, 204);
+    await api('/auth/me', 'GET', c, undefined, 401);
+  },
+);

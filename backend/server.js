@@ -64,6 +64,8 @@ app.use('/api', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
+if (process.env.RESUME_UPLOADS === 'pages')
+  app.use('/api/resume/upload', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(
   helmet({
@@ -93,7 +95,7 @@ if (!serveWeb)
   });
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 app.get(
-  '/health/feeds',
+  ['/health/feeds', '/api/health/feeds'],
   require('./middleware/asyncHandler')(async (_req, res) => {
     const boards = await feeds.health();
     const enabled = process.env.CAREER_SYNC !== 'off';
@@ -113,15 +115,36 @@ app.get('/ready', (req, res) =>
 );
 app.use(
   '/api/auth/login',
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }),
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+  }),
 );
 app.use(
   '/api/auth/register',
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false }),
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+  }),
 );
 
 // Routes
+app.get('/api/ready', async (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res
+    .status(ready ? 200 : 503)
+    .json({
+      ready,
+      emailConfigured: !!require('./mail/delivery').provider(),
+      resume: process.env.RESUME_UPLOADS || 'cloudinary',
+    });
+});
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/email', require('./routes/emailRoutes'));
 app.use('/api/career', require('./routes/careerRoutes'));
 app.use('/api/jobs', require('./routes/jobRoutes'));
 if (process.env.RESUME_UPLOADS === 'off') {
@@ -131,7 +154,12 @@ if (process.env.RESUME_UPLOADS === 'off') {
 }
 app.use(
   '/api/resume/upload',
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-7', legacyHeaders: false }),
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+  }),
 );
 app.use('/api/resume', require('./routes/resumeRoutes'));
 app.use('/api/applications', require('./routes/applicationRoutes'));
@@ -148,8 +176,10 @@ if (serveWeb) {
 }
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON' });
-  if (error.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large' });
+  if (error.type === 'entity.parse.failed')
+    return res.status(400).json({ message: 'Invalid JSON' });
+  if (error.type === 'entity.too.large')
+    return res.status(413).json({ message: 'Request too large' });
   if (error.code === 11000) return res.status(409).json({ message: 'Record already exists' });
   console.error('Request failed:', req.method, req.route?.path, error.name, error.code);
   res.status(500).json({ message: 'Internal server error' });
@@ -203,7 +233,8 @@ io.on('connection', (socket) => {
         message.length > 2000 ||
         !(await canChat(senderId, receiverId))
       ) {
-        if (typeof acknowledge === 'function') acknowledge({ error: 'Invalid recipient or message' });
+        if (typeof acknowledge === 'function')
+          acknowledge({ error: 'Invalid recipient or message' });
         return;
       }
       const newMessage = await Message.create({ senderId, receiverId, message: message.trim() });
@@ -221,22 +252,27 @@ const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
   const required = ['MONGO_URI', 'JWT_SECRET', 'CLIENT_ORIGIN'];
-  if (process.env.RESUME_UPLOADS !== 'off') {
+  if (!['off', 'pages'].includes(process.env.RESUME_UPLOADS)) {
     required.push('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
     if (process.env.NODE_ENV === 'production') required.push('CLAMSCAN_COMMAND');
   }
   const missing = required.filter(
     (key) => !process.env[key] || process.env[key].startsWith('replace-with-'),
   );
-  if (missing.length || (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32)) {
+  if (
+    missing.length ||
+    (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32)
+  ) {
     console.error(
       `Invalid server configuration: ${missing.join(', ') || 'JWT_SECRET must be at least 32 characters'}`,
     );
     process.exit(1);
   }
   connectDB().then(() => {
+    const stopEmail = require('./mail/digest').schedule();
     const stopFeeds = feeds.startScheduler(app.locals);
     function shutdown() {
+      stopEmail();
       stopFeeds();
       setTimeout(() => process.exit(1), 25000).unref();
       io.close(async () => {

@@ -1147,7 +1147,7 @@ nav .count {
 .heading {
   align-items: flex-start;
 }
-.external-list {
+.email-preferences,.external-list {
   margin-bottom: 32px;
 }
 .tracked-title {

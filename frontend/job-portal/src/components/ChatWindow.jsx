@@ -4,6 +4,7 @@ import { Send, X } from 'lucide-react';
 import { io } from 'socket.io-client';
 import API, { cookieMode } from '../services/api';
 
+const poll = import.meta.env.VITE_CHAT_TRANSPORT === 'http';
 const origin = new URL(API.defaults.baseURL, window.location.href).origin;
 function merge(messages, more) {
   return [...new Map([...messages, ...more].map((m) => [m._id, m])).values()].sort((a, b) =>
@@ -28,6 +29,29 @@ export default function ChatWindow({ peer, user, close }) {
     return () => box.close();
   }, []);
   useEffect(() => {
+    if (poll) {
+      const controller = new AbortController();
+      let timer;
+      async function load() {
+        try {
+          if (!document.hidden) {
+            const response = await API.get('/chat/' + peer._id, { signal: controller.signal });
+            setMessages((existing) => merge(existing, response.data));
+            setConnected(true);
+            setFailure('');
+          }
+        } catch {
+          if (!controller.signal.aborted) setFailure('History unavailable.');
+        } finally {
+          if (!controller.signal.aborted) timer = setTimeout(load, 5000);
+        }
+      }
+      load();
+      return () => {
+        controller.abort();
+        clearTimeout(timer);
+      };
+    }
     const client = io(origin, cookieMode ? { withCredentials: true } : { auth: { token } });
     socket.current = client;
     const controller = new AbortController();
@@ -56,9 +80,24 @@ export default function ChatWindow({ peer, user, close }) {
   useEffect(() => {
     feed.current.scrollTop = feed.current.scrollHeight;
   }, [messages]);
-  function send(e) {
+  async function send(e) {
     e.preventDefault();
-    if (!draft.trim() || !socket.current?.connected || sending) return;
+    if (!draft.trim() || !connected || sending) return;
+    if (poll) {
+      setSending(true);
+      try {
+        const response = await API.post('/chat/' + peer._id, { message: draft });
+        setMessages((existing) => merge(existing, [response.data]));
+        setDraft('');
+        setFailure('');
+      } catch {
+        setFailure('Delivery unconfirmed. Check history before resending.');
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (!socket.current?.connected) return;
     setSending(true);
     socket.current
       .timeout(10000)
@@ -70,7 +109,12 @@ export default function ChatWindow({ peer, user, close }) {
       });
   }
   return (
-    <dialog className="panel chat" ref={dialog} onCancel={close} aria-label={'Chat with ' + peer.name}>
+    <dialog
+      className="panel chat"
+      ref={dialog}
+      onCancel={close}
+      aria-label={'Chat with ' + peer.name}
+    >
       <div className="spread">
         <h2>{peer.name}</h2>
         <button className="icon" aria-label="Close chat" onClick={close}>
@@ -88,7 +132,12 @@ export default function ChatWindow({ peer, user, close }) {
       {(!connected || failure) && (
         <p role="status">
           {failure || 'Connecting…'}{' '}
-          <button type="button" className="text" disabled={sending} onClick={() => retry((n) => n + 1)}>
+          <button
+            type="button"
+            className="text"
+            disabled={sending}
+            onClick={() => retry((n) => n + 1)}
+          >
             Reconnect
           </button>
         </p>

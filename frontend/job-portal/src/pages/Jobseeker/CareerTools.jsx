@@ -1,3 +1,4 @@
+import EmailAlerts from './EmailAlerts';
 import { Link, useLocation } from 'react-router-dom';
 import { BellPlus, BellRing, Check, Trash2, ArrowUpRight } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -93,6 +94,7 @@ export function Alerts() {
         </Link>
       }
     >
+      {!publicBoard && <EmailAlerts />}
       <QueryState query={query}>
         <div className="stack">
           {query.data?.length ? (

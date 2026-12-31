@@ -6,6 +6,12 @@ A candidate and recruiter application built with React, Express, MongoDB and Soc
 
  The matching score is **case-insensitive skill overlap**, and resume extraction uses a **fixed dictionary and PDF text parsing**. Neither is a trained ranking model. See [Production checklist](#production-checklist) for steps requiring live services or account access.
 
+## Production on Netlify
+
+[Open WorkFlow](https://jobportalplatform.netlify.app) · [Deployment and email setup](docs/NETLIFY.md)
+
+The production site runs the Express API with Atlas, first-party cookies and HTTP chat. Follow searches in **Find jobs**, then confirm your address under **Alerts** for a daily digest when SMTP is configured. Netlify stores private, flattened résumé pages in Atlas. The optional standalone deployment below supports scanned original PDFs and live Socket.IO connections.
+
 ## Find real openings
 
 WorkFlow imports India openings from [55 employer boards](backend/careers/boards.json) using Greenhouse, Lever and Ashby. Filter by city, company, skill, source, internship or experience. Follow a search to see new matches in Alerts. Apply opens the employer form. Select **I applied** after submitting to track an external application yourself. WorkFlow submissions and recruiter decisions remain separate.
@@ -21,7 +27,7 @@ WorkFlow imports India openings from [55 employer boards](backend/careers/boards
 | Data | MongoDB | Users, jobs, applications and messages |
 | Resume storage | Cloudinary authenticated assets | PDFs accessible through short-lived signed download links |
 | Extraction | Python 3.12, FastAPI, PDFMiner | Optional skill and contact extraction behind a shared service token |
-| Upload scanning | ClamAV `clamscan` | Required and fail-closed when `NODE_ENV=production` |
+| Upload scanning | ClamAV `clamscan` | Required for original PDF storage in production |
 
 ## Architecture
 
