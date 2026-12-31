@@ -54,3 +54,19 @@ test('uncertain thresholds stay unknown and empty skills have no score', () => {
   }
   assert.equal(evaluate({ description: 'Internship' }).coverage, null);
 });
+test('local PDF review ranks actual evidence, treats C++ literally and catches missing text', async () => {
+  const { review } = await import('../../frontend/job-portal/src/services/review.mjs');
+  const job = {
+    title: 'Backend developer',
+    description: 'Build a reliable Python pipeline with PostgreSQL',
+    skillsRequired: ['Python', 'C++', 'PostgreSQL'],
+  };
+  const report = review(
+    'Projects\nManaged the student cultural committee.\nBuilt a Python pipeline with PostgreSQL for 100 users and used C++.',
+    job,
+  );
+  assert.equal(report.score, 100);
+  assert.match(report.line, /pipeline/);
+  assert(review('', job).notes.length >= 3);
+  assert.equal(review('C and Java', job).score, 0);
+});

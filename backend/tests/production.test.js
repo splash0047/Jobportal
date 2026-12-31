@@ -128,6 +128,22 @@ test(
     });
     assert.equal((await api('/resume/applications/' + app._id, 'GET', r)).pdf, original.pdf);
     await api('/resume/applications/' + app._id, 'GET', stranger.cookie, undefined, 404);
+    const versions = await api('/resume/versions', 'GET', c);
+    assert.equal(versions.length, 2);
+    const used = versions.find((v) => v.applications === 1);
+    assert(!used.current);
+    await api('/resume/versions/' + used._id, 'GET', r, undefined, 403);
+    await api('/resume/versions/' + used._id, 'PUT', c, {});
+    assert.equal((await api('/resume/mine', 'GET', c)).pdf, original.pdf);
+    await api('/auth/me', 'PATCH', c, { preferences: { cgpa: 11 } }, 400);
+    const profile = await api('/auth/me', 'PATCH', c, {
+      preferences: { cgpa: 7.5, year: 2027, backlogs: 0, location: 'Pune' },
+    });
+    assert.equal(profile.preferences.year, 2027);
+    const fit = await api('/career/fit/' + job._id, 'GET', c);
+    assert(fit.place);
+    assert.equal(fit.coverage, 100);
+
     await api('/chat/' + candidate._id, 'POST', stranger.cookie, { message: 'hello' }, 403);
     await api('/chat/' + candidate._id, 'POST', r, { message: 'Interview tomorrow?' }, 201);
     assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');

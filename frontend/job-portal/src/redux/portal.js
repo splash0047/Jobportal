@@ -34,6 +34,14 @@ export const portal = createApi({
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    versions: build.query({
+      query: () => '/resume/versions',
+      providesTags: ['Account', 'Applications'],
+    }),
+    activate: build.mutation({
+      query: (id) => ({ url: '/resume/versions/' + id, method: 'put' }),
+      invalidatesTags: ['Account'],
+    }),
     fit: build.query({ query: (id) => '/career/fit/' + id, providesTags: ['Account', 'Jobs'] }),
     email: build.query({ query: () => '/email', providesTags: ['Email'] }),
     emailChange: build.mutation({

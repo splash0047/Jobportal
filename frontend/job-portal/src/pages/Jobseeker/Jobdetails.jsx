@@ -1,3 +1,4 @@
+import { ResumeReview } from './ResumeReview';
 import { Fit } from './Fit';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Check } from 'lucide-react';
@@ -168,6 +169,7 @@ export default function Details({ user }) {
                 </>
               )}
               {user?.role === 'candidate' && <Fit job={job} />}
+              {user?.role === 'candidate' && <ResumeReview key={job._id} job={job} />}
               <h2>{job.external ? 'From the posting' : 'About the role'}</h2>
               <p className="prose">{job.description}</p>
               {org?.description && (

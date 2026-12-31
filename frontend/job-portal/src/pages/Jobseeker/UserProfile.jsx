@@ -1,4 +1,5 @@
 import { Preferences } from './Fit';
+import { Versions } from './ResumeReview';
 import Security from '../Auth/Security';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -81,6 +82,7 @@ export default function Profile({ user }) {
           <ResumeUpload user={user} onSkills={merge} />
         )}
       </div>
+      {user.resumeMode === 'pages' && user.hasResume && <Versions />}
       <Security user={user} />
     </Page>
   );
