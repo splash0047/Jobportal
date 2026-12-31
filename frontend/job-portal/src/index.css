@@ -1495,3 +1495,8 @@ nav .count {
     animation: none !important;
   }
 }
+
+.security {margin-block:24px;overflow-wrap:anywhere}
+.security summary, .workspace summary {cursor:pointer;font-weight:700;color:var(--accent);padding-block:10px}
+.security summary {color:var(--danger)}
+.danger-action.btn {color:var(--danger);background:var(--pink)}

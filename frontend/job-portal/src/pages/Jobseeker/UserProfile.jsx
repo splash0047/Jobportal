@@ -1,3 +1,4 @@
+import Security from '../Auth/Security';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -53,8 +54,8 @@ export default function Profile({ user }) {
             />
           </label>
           <p>
-            Separate up to 60 skills with commas. Matches use the skills you save here, ignoring letter
-            case.
+            Separate up to 60 skills with commas. Matches use the skills you save here, ignoring
+            letter case.
           </p>
           <FormError error={result.error} />
           <button className="btn" disabled={result.isLoading || list(skills).length > 60}>
@@ -69,6 +70,7 @@ export default function Profile({ user }) {
           <ResumeUpload user={user} onSkills={merge} />
         )}
       </div>
+      <Security user={user} />
     </Page>
   );
 }

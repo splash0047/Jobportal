@@ -56,7 +56,7 @@ test(
       assert.equal(result.statusCode, expected, path + ' ' + result.body?.slice(0, 100));
       const body = result.body ? JSON.parse(result.body) : {};
       const cookies = result.multiValueHeaders?.['set-cookie'] || result.headers?.['set-cookie'];
-      if (cookies && expected === 201) {
+      if (cookies && [200, 201].includes(expected)) {
         assert.match(String(cookies), /HttpOnly; Secure; SameSite=Lax/);
         body.cookie = String(cookies).split(';')[0];
       }
@@ -154,7 +154,35 @@ test(
     assert.equal((await api('/email', 'GET', c)).enabled, false);
     assert.equal((await User.findById(candidate._id)).alerts.length, 2);
     assert.equal(await Job.countDocuments(), 2);
-    await api('/auth/logout', 'POST', c, {}, 204);
+    const exported = await api('/account/export', 'GET', c);
+    assert.equal(exported.email, candidate.email);
+    assert(!/password|codeHash|sessionVersion|publicId|stop":/.test(JSON.stringify(exported)));
+    await api('/account/verify', 'POST', r, {});
+    const verify = messages.at(-1).text.match(/\d{8}/)[0];
+    await api('/account/confirm', 'POST', r, { code: verify });
+    await api('/account/confirm', 'POST', r, { code: verify }, 400);
+    assert((await api('/auth/me', 'GET', r)).verified);
+    const fresh = randomUUID(),
+      email = candidate.email;
+    const known = await api('/account/forgot', 'POST', '', { email }, 202);
+    assert.deepEqual(
+      known,
+      await api('/account/forgot', 'POST', '', { email: 'unknown@example.org' }, 202),
+    );
+    const reset = messages.at(-1).text.match(/\d{8}/)[0];
+    await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 204);
+    await api('/account/reset', 'POST', '', { email, code: reset, password: fresh }, 400);
+    await api('/auth/me', 'GET', c, undefined, 401);
+    const login = await api('/auth/login', 'POST', '', { email, password: fresh });
+    await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'NO' }, 400);
+    await api('/account', 'DELETE', login.cookie, { password: fresh, confirmation: 'DELETE' }, 204);
+    assert.equal(await User.findById(candidate._id), null);
+    assert.equal(await require('../models/Resume').countDocuments(), 0);
+    assert.equal(await require('../models/Application').countDocuments(), 0);
+    assert.equal(await require('../models/Message').countDocuments(), 0);
+    assert.equal(await Job.countDocuments(), 2);
+    await api('/auth/logout', 'POST', r, {}, 204);
+    await api('/auth/me', 'GET', r, undefined, 401);
     await api('/auth/me', 'GET', c, undefined, 401);
   },
 );

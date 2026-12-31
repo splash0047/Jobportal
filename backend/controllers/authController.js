@@ -7,6 +7,8 @@ const publicUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role,
+  verified: Boolean(user.verifiedAt),
+  mailAvailable: Boolean(require('../mail/delivery').provider()),
   profile: user.profile,
   companyProfile: user.companyProfile,
   resumeMode: process.env.RESUME_UPLOADS === 'pages' ? 'pages' : 'pdf',
@@ -77,7 +79,7 @@ const registerUser = async (req, res) => {
         });
       }
     } catch (error) {
-      console.error('Email send failed:', error);
+      console.error('Email send failed', error.code);
       // Don't fail the registration if email fails
     }
 

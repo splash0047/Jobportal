@@ -1,3 +1,4 @@
+import Security from '../Auth/Security';
 import { portal } from '../../redux/portal';
 import { Page, FormError } from '../../components/UI';
 import toast from 'react-hot-toast';
@@ -39,6 +40,7 @@ export default function Company({ user }) {
           Save company
         </button>
       </form>
+      <Security user={user} />
     </Page>
   );
 }
