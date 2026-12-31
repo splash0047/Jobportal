@@ -1509,3 +1509,19 @@ nav .count {
 .checks .evidence {grid-column:1/-1;font-size:.93rem}
 .checks .positive {color:var(--positive)}
 .checks .error {color:var(--danger)}
+
+.insight-banner {background:linear-gradient(120deg,#092540,#07504f);color:#f5fffe;display:grid;gap:12px;position:relative;overflow:hidden;isolation:isolate}
+.insight-banner:after {content:"";position:absolute;right:-50px;top:-80px;width:255px;height:255px;border-radius:50%;box-shadow:0 0 0 25px #5de9ce14,0 0 0 50px #5de9ce0d,0 0 0 78px #5de9ce09;z-index:-1}
+.insight-banner h2 {font-size:clamp(1.65rem,4vw,2.6rem);letter-spacing:-.04em}
+.insight-banner p,.insight-banner small {color:#d1edeb;max-width:75ch}
+.insight-banner .row {color:#82ecce;font-weight:700}
+.metrics,.insight-grid {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.metrics a {padding:16px;display:grid;transition:transform .2s}
+.metrics strong {font-size:1.8rem;letter-spacing:-.04em;color:var(--accent)}
+.insight-grid {grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));align-items:start}
+.insight-grid .panel {min-width:0}
+.insight-row {display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.insight-row small {display:block}
+.insight-row>span:last-child {font-size:.85rem;color:var(--accent);min-width:68px;text-align:right;max-width:40%}
+.insight-row:hover strong {color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.metrics a:hover{transform:translateY(-3px)} .insight-banner:after {animation:breathe 9s ease-in-out infinite alternate}@keyframes breathe{to{transform:scale(1.16) translateY(15%)}}}

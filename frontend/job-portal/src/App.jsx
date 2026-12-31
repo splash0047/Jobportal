@@ -8,6 +8,7 @@ import Header from './components/Header';
 import { QueryState } from './components/UI';
 import Board from './pages/Jobseeker/JobSeekerDashboard';
 
+const Insights = lazy(() => import('./pages/Jobseeker/Insights'));
 const Alerts = lazy(() =>
   import('./pages/Jobseeker/CareerTools').then((m) => ({ default: m.Alerts })),
 );
@@ -78,6 +79,7 @@ function Portal() {
                 <Route path="/my-applications" element={<Tracker user={user} />} />
               </Route>
               <Route element={<Guard role="candidate" user={user} />}>
+                <Route path="/insights" element={<Insights user={user} />} />
                 <Route path="/saved-jobs" element={<Saved user={user} />} />
 
                 <Route path="/profile" element={<Profile user={user} />} />

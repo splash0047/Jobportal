@@ -53,6 +53,7 @@ export default function Header({ user }) {
         ]
       : [
           ['/find-jobs', 'Find jobs'],
+          ...(user ? [['/insights', 'My progress']] : []),
           ['/saved-jobs', 'Saved jobs'],
           ['/alerts', 'Alerts'],
           ['/my-applications', 'Applications'],

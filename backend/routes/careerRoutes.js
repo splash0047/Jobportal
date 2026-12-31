@@ -9,6 +9,12 @@ const User = require('../models/User');
 const External = require('../models/ExternalApplication');
 
 router.use(protect, authorize('candidate'));
+router.use('/push', require('../mail/push').router);
+router.get(
+  '/dashboard',
+  require('../middleware/limits').limit('dashboard', 60),
+  handle(require('../careers/dashboard').dashboard),
+);
 router.get(
   '/fit/:id',
   param('id').isMongoId(),

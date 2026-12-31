@@ -91,6 +91,19 @@ test(
     await api('/email/confirm', 'POST', c, { code });
     await api('/email/confirm', 'POST', c, { code }, 400);
     assert.equal((await api('/email', 'GET', c)).enabled, true);
+    process.env.WORKFLOW_WEB_PUSH = JSON.stringify(require('web-push').generateVAPIDKeys());
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      keys: { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) },
+    };
+    await api(
+      '/career/push',
+      'PUT',
+      c,
+      { subscription: { ...subscription, endpoint: 'http://localhost/test' } },
+      400,
+    );
+    await api('/career/push', 'PUT', c, { subscription });
     const post = (title, skillsRequired) =>
       api(
         '/jobs',
@@ -149,7 +162,20 @@ test(
     assert.equal((await api('/chat/' + owner._id, 'GET', c))[0].message, 'Interview tomorrow?');
     const [alert] = await api('/career/alerts', 'GET', c);
     await api('/career/alerts/' + alert._id, 'PATCH', c, {});
+    const dashboard = await api('/career/dashboard', 'GET', c);
+    assert.equal(dashboard.activity.applications, 1);
+    assert.equal(dashboard.size, 2);
+    assert.equal(dashboard.gaps[0].skill, 'Sales');
+    assert.equal(dashboard.gaps[0].oneAway, 1);
+    await api('/career/dashboard', 'GET', r, undefined, 403);
+    const { runPush } = require('../mail/push');
+    const sent = [];
+    const send = async (sub, body) => sent.push(JSON.parse(body));
     const due = new Date(Date.now() + 86400001);
+    await Promise.all([runPush({ send, now: due }), runPush({ send, now: due })]);
+    assert.deepEqual(sent, [{ count: 1, more: false }]);
+    await api('/career/push', 'DELETE', c, undefined, 204);
+    assert.equal((await api('/career/push', 'GET', c)).enabled, false);
     const fail = await runDigests({
       now: due,
       send: async () => {

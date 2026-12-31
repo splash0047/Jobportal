@@ -89,15 +89,17 @@ async function scheduled(event, context) {
   await connect();
   const { syncAll } = require('./careers/sync');
   const { runDigests } = require('./mail/digest');
-  const [feeds, mail] = await Promise.all([
+  const [feeds, mail, push] = await Promise.all([
     syncAll({ deadline: start + 19000 }),
     runDigests({ deadline: start + 15000, limit: 12 }),
+    require('./mail/push').runPush({ deadline: start + 15000 }),
   ]);
   console.log(
     JSON.stringify({
       event: 'maintenance',
       feeds: feeds.filter((f) => f.status === 'ok').length,
       mail,
+      push,
     }),
   );
   return { statusCode: 200, body: '' };

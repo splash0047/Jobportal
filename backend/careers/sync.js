@@ -9,6 +9,13 @@ const interval = () =>
 const boardId = (board) => board.provider + ':' + board.slug;
 
 async function saveSnapshot(board, { jobs, complete }, now = new Date()) {
+  const returning = jobs.length
+    ? await Job.distinct('external.key', {
+        'external.key': { $in: jobs.map((j) => j.external.key) },
+        closedAt: { $ne: null },
+      })
+    : [];
+  const reopened = new Set(returning);
   const operations = jobs.map((job) => {
     const { external, ...fields } = job;
     const expiresAt = new Date(
@@ -20,6 +27,7 @@ async function saveSnapshot(board, { jobs, complete }, now = new Date()) {
         update: {
           $set: {
             ...fields,
+            ...(reopened.has(external.key) ? { reopenedAt: now } : {}),
             eligibility: fields.eligibility || null,
             external: { ...external, expiresAt },
             closedAt: null,

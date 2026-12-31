@@ -1,3 +1,4 @@
+import PushAlerts from './PushAlerts';
 import EmailAlerts from './EmailAlerts';
 import { Link, useLocation } from 'react-router-dom';
 import { BellPlus, BellRing, Check, Trash2, ArrowUpRight } from 'lucide-react';
@@ -94,6 +95,7 @@ export function Alerts() {
         </Link>
       }
     >
+      {!publicBoard && <PushAlerts />}
       {!publicBoard && <EmailAlerts />}
       <QueryState query={query}>
         <div className="stack">

@@ -54,6 +54,13 @@ const userSchema = mongoose.Schema(
       location: String,
     },
     alerts: [{ search: String, seenAt: Date, followedAt: { type: Date, default: Date.now } }],
+    push: {
+      subscription: { endpoint: String, keys: { auth: String, p256dh: String } },
+      priority: Boolean,
+      since: Date,
+      nextAt: Date,
+      lease: String,
+    },
     digest: {
       enabled: Boolean,
       sentAt: Date,
@@ -83,6 +90,7 @@ const userSchema = mongoose.Schema(
   },
 );
 
+userSchema.index({ 'push.nextAt': 1 }, { sparse: true });
 userSchema.index({ 'digest.enabled': 1, 'digest.nextAt': 1 });
 
 // Encrypt password using bcrypt

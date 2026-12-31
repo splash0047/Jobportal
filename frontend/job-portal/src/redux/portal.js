@@ -34,6 +34,10 @@ export const portal = createApi({
   refetchOnReconnect: true,
   refetchOnFocus: true,
   endpoints: (build) => ({
+    insights: build.query({
+      query: () => '/career/dashboard',
+      providesTags: ['Jobs', 'Account', 'Tracker', 'Applications'],
+    }),
     versions: build.query({
       query: () => '/resume/versions',
       providesTags: ['Account', 'Applications'],
@@ -43,6 +47,11 @@ export const portal = createApi({
       invalidatesTags: ['Account'],
     }),
     fit: build.query({ query: (id) => '/career/fit/' + id, providesTags: ['Account', 'Jobs'] }),
+    push: build.query({ query: () => '/career/push', providesTags: ['Email'] }),
+    setPush: build.mutation({
+      query: (data) => ({ url: '/career/push', method: data ? 'put' : 'delete', data }),
+      invalidatesTags: ['Email'],
+    }),
     email: build.query({ query: () => '/email', providesTags: ['Email'] }),
     emailChange: build.mutation({
       query: ({ action, code, token }) => ({

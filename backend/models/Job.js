@@ -75,6 +75,7 @@ const jobSchema = mongoose.Schema(
       ),
       default: undefined,
     },
+    reopenedAt: Date,
     closedAt: { type: Date, default: null },
   },
   {

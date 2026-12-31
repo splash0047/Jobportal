@@ -12,7 +12,7 @@ const escape = (value) =>
   );
 const origin = () => new URL(process.env.CLIENT_ORIGIN.split(',')[0]).origin;
 
-async function matches(user, until) {
+async function matches(user, until, priority = false) {
   const filters = await Promise.all(
     user.alerts.map(async (a) => {
       const filter = await jobFilter(Object.fromEntries(new URLSearchParams(a.search)));
@@ -20,6 +20,13 @@ async function matches(user, until) {
         $gt: new Date(Math.max(+user.digest.since, +a.followedAt || 0)),
         $lte: until,
       };
+      if (priority)
+        filter.$and.push({
+          $or: [
+            { 'eligibility.level': { $in: ['intern', 'fresher', 'one'] } },
+            { 'external.deadline': { $gt: until, $lte: new Date(+until + 3 * day) } },
+          ],
+        });
       return filter;
     }),
   );

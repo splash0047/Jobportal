@@ -50,6 +50,7 @@ async function restore(db, key, file) {
         delete user.verification;
         // Require fresh opt-in after recovery to avoid resurrecting unsubscribes.
         delete user.digest;
+        delete user.push;
       }
     if (documents.length) await target.insertMany(documents);
     if ((await target.countDocuments()) !== documents.length)
